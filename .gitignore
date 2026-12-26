@@ -1,0 +1,10 @@
+/target
+/rsexplorer-index/target
+
+/tools/compare/out/
+/tools/compare/*.exe
+/tools/compare/*.pdb
+
+/tools/compare/tmp/
+/tools/perf/results/
+

@@ -1,0 +1,10 @@
+# Only the actions the workflows use. The crates are updated by hand, together with their license notices.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

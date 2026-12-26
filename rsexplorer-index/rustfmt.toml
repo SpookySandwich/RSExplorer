@@ -1,0 +1,3 @@
+# As in glint, so that its code can be compared with ours line by line.
+max_width = 120
+edition = "2024"

@@ -1,0 +1,29 @@
+name: Translation
+description: A word is wrong, missing, cut off, or not the one Windows uses.
+title: "Translation: "
+labels: [translation]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: For example, Japanese (ja)
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What does RSExplorer say now, and where?
+      description: A picture helps. Check it for private file names first.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What should it say?
+      description: If File Explorer has the same words, use those, and say where you see them.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: You can also change it yourself. [CONTRIBUTING.md](https://github.com/SpookySandwich/RSExplorer/blob/main/CONTRIBUTING.md#translations) says how.

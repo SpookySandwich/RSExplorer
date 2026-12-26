@@ -1,0 +1,80 @@
+# Filename search for whole NTFS drives, cut down from glint's index (README.md says what came from where).
+[package]
+name = "rsexplorer-index"
+version = "0.2.1"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.100"
+publish = false
+description = "Keeps the names of the files on the PC's NTFS drives and finds them at once"
+
+# On its own, so that the service is built without the interface and with a lock file of its own.
+[workspace]
+
+[features]
+default = ["service"]
+# The service and its installer. The program itself takes this crate without it: the client alone.
+service = ["dep:memchr", "dep:rayon", "dep:thiserror", "dep:windows-registry"]
+# Lets a test ask an index behind another pipe than the service's. Never in a program that is given to others.
+any-pipe = []
+# A made-up drive behind a pipe of its own, to rehearse the owner's test without installing anything.
+rehearsal = ["service", "any-pipe"]
+
+[lib]
+name = "rsexplorer_index"
+
+[[bin]]
+name = "rsexplorer-index"
+path = "src/main.rs"
+required-features = ["service"]
+
+[[example]]
+name = "measure"
+required-features = ["rehearsal"]
+
+[dependencies]
+memchr = { version = "2", optional = true }
+rayon = { version = "1.12", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = { version = "2", optional = true }
+windows-registry = { version = "0.6", optional = true }
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Services",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+windows = { version = "0.62", features = ["Win32_System_ProcessStatus"] }
+
+# What glint holds its own index to, as far as it is about safety.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
+unreachable_pub = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+string_slice = "deny"
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+# Sums over what a damaged drive or file says end the one answer or reading they are for, not in a wrong number.
+overflow-checks = true
