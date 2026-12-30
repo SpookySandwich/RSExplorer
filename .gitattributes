@@ -1,0 +1,6 @@
+# Text is kept with LF endings, whatever the editor writes.
+* text=auto
+
+# GitHub's language bar counts RSExplorer's own code, not the libraries that come with it.
+gpui-fast/** linguist-vendored
+vendor/** linguist-vendored

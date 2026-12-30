@@ -1,0 +1,750 @@
+//! NTFS file records ("FILE" records of the Master File Table) parsed from raw bytes: what the index
+//! needs from each (names and their folders, size, last write time), plus the data runs
+//! that say where the $MFT itself lies.
+//!
+//! Layouts follow the NTFS on-disk format as documented by the Linux NTFS project (layout.h) and
+//! Microsoft's `FILE_RECORD_SEGMENT_HEADER` / `ATTRIBUTE_RECORD_HEADER`. Every offset is bounds-checked:
+//! a malformed record is skipped, never trusted.
+
+#![forbid(unsafe_code)]
+#![deny(clippy::indexing_slicing)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)
+)]
+
+use crate::le::{i64_at, u16_at, u32_at, u64_at};
+use crate::wtf8::Wtf8Buf;
+
+/// Type code of the `$STANDARD_INFORMATION` attribute.
+pub(crate) const ATTR_STANDARD_INFORMATION: u32 = 0x10;
+/// Type code of the `$ATTRIBUTE_LIST` attribute.
+pub(crate) const ATTR_ATTRIBUTE_LIST: u32 = 0x20;
+/// Type code of the `$FILE_NAME` attribute.
+pub(crate) const ATTR_FILE_NAME: u32 = 0x30;
+/// Type code of the `$DATA` attribute.
+pub(crate) const ATTR_DATA: u32 = 0x80;
+const ATTR_END: u32 = 0xFFFF_FFFF;
+
+const RECORD_IN_USE: u16 = 0x1;
+const RECORD_IS_DIRECTORY: u16 = 0x2;
+
+/// A `$FILE_NAME` in the POSIX namespace, which allows names Win32 and DOS don't.
+#[cfg(test)]
+pub(crate) const NAMESPACE_POSIX: u8 = 0;
+/// A `$FILE_NAME` in the Win32 namespace, a long name Windows accepts.
+#[cfg(test)]
+pub(crate) const NAMESPACE_WIN32: u8 = 1;
+/// A `$FILE_NAME` in the DOS namespace, an 8.3 alias of another name.
+pub(crate) const NAMESPACE_DOS: u8 = 2;
+/// A `$FILE_NAME` in both the Win32 and DOS namespaces, so it has no separate alias.
+#[cfg(test)]
+pub(crate) const NAMESPACE_WIN32_AND_DOS: u8 = 3;
+
+/// Update sequence arrays protect every 512 bytes of a record, whatever the sector size.
+const FIXUP_STRIDE: usize = 512;
+
+/// A volume's layout, as `FSCTL_GET_NTFS_VOLUME_DATA` gives it (volume.rs).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Geometry {
+    /// Bytes per sector.
+    pub bytes_per_sector: u32,
+    /// Bytes per cluster.
+    pub bytes_per_cluster: u32,
+    /// Bytes per file record in the `$MFT`.
+    pub record_size: u32,
+    /// First cluster of the $MFT.
+    pub mft_lcn: u64,
+    /// Sectors on the volume.
+    pub total_sectors: u64,
+}
+
+/// A run of clusters: `lcn` is None for a sparse run (no clusters on disk).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Run {
+    /// The run's first cluster, as a logical cluster number.
+    pub lcn: Option<u64>,
+    /// How many clusters the run covers.
+    pub clusters: u64,
+}
+
+/// Why an attribute's mapping pairs don't decode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum RunsError {
+    /// A run's header or fields are cut short or out of range.
+    #[error("malformed data run")]
+    Malformed,
+    /// A run starts 2^63 clusters or more into the volume, where the running cluster number would overflow: past any
+    /// volume's end. Nothing here knows the volume's own size; reading a run past it fails when it is read.
+    #[error("data run past any volume's end")]
+    PastEnd,
+    /// A run starts before the volume's first cluster.
+    #[error("data run before the volume start")]
+    BeforeStart,
+    /// A run has no clusters.
+    #[error("empty data run")]
+    Empty,
+    /// The runs end without their terminating zero byte.
+    #[error("unterminated data runs")]
+    Unterminated,
+}
+
+/// Reads a little-endian number of up to 8 bytes. `fill` sets the bits above them. It is 0, or -1 for a negative
+/// number.
+fn le_number(bytes: &[u8], fill: i64) -> i64 {
+    bytes.iter().rev().fold(fill, |value, &b| (value << 8) | i64::from(b))
+}
+
+/// Decodes a non-resident attribute's mapping pairs.
+///
+/// # Errors
+///
+/// `Malformed` when a run's header or fields are cut short or out of range, `PastEnd` when a run's start is past any
+/// volume's end (2^63 clusters or more in), `BeforeStart` when it is before the volume's first cluster, `Empty` when a
+/// run has no clusters, and `Unterminated` when the runs don't end.
+pub(crate) fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, RunsError> {
+    let mut runs = Vec::new();
+    let mut lcn: i64 = 0;
+    let mut rest = mapping;
+    while let Some((&header, fields)) = rest.split_first() {
+        if header == 0 {
+            return Ok(runs);
+        }
+        let (len_size, off_size) = (usize::from(header & 0xF), usize::from(header >> 4));
+        if !(1..=8).contains(&len_size) || off_size > 8 {
+            return Err(RunsError::Malformed);
+        }
+        let (length, fields) = fields.split_at_checked(len_size).ok_or(RunsError::Malformed)?;
+        let (offset, next) = fields.split_at_checked(off_size).ok_or(RunsError::Malformed)?;
+        rest = next;
+        let clusters = le_number(length, 0);
+        let run = if offset.is_empty() {
+            Run {
+                lcn: None,
+                clusters: clusters.cast_unsigned(),
+            }
+        } else {
+            let negative = offset.last().is_some_and(|&b| b & 0x80 != 0);
+            lcn = lcn
+                .checked_add(le_number(offset, if negative { -1 } else { 0 }))
+                .ok_or(RunsError::PastEnd)?;
+            if lcn < 0 {
+                return Err(RunsError::BeforeStart);
+            }
+            Run {
+                lcn: Some(lcn.cast_unsigned()),
+                clusters: clusters.cast_unsigned(),
+            }
+        };
+        if clusters <= 0 {
+            return Err(RunsError::Empty);
+        }
+        runs.push(run);
+    }
+    Err(RunsError::Unterminated)
+}
+
+/// Undoes the update sequence protection (the last two bytes of every 512 were swapped out for a
+/// check value when the record was written). With `strict`, a sector whose check value is missing
+/// means a torn or corrupt record and fails the whole record; otherwise such sectors are taken as
+/// already fixed up, which is what records read through the file system can look like.
+pub(crate) fn apply_fixups(record: &mut [u8], strict: bool) -> bool {
+    let (Some(offset), Some(count)) = (u16_at(record, 4), u16_at(record, 6)) else {
+        return false;
+    };
+    let (offset, count) = (usize::from(offset), usize::from(count));
+    if count < 2 || offset + 2 * count > record.len() || (count - 1) * FIXUP_STRIDE > record.len() {
+        return false;
+    }
+    let check = u16_at(record, offset);
+    for i in 1..count {
+        let end = i * FIXUP_STRIDE - 2;
+        if u16_at(record, end) == check {
+            let saved = offset + 2 * i;
+            record.copy_within(saved..saved + 2, end);
+        } else if strict {
+            return false;
+        }
+    }
+    true
+}
+
+/// One attribute's header and where its value lies.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Attribute<'a> {
+    /// The attribute's type code (`ATTR_*`).
+    pub kind: u32,
+    /// Length of the attribute's own name in UTF-16 units (0 for the default $DATA stream).
+    pub name_len: u8,
+    /// Where the attribute's value is.
+    pub body: Body<'a>,
+}
+
+/// The value of an attribute.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Body<'a> {
+    /// The value is in the record itself.
+    Resident(&'a [u8]),
+    /// The value is in clusters outside the record.
+    NonResident {
+        /// The first virtual cluster number the runs map.
+        lowest_vcn: u64,
+        /// The value's real size in bytes.
+        data_size: u64,
+        /// The mapping pairs that locate the clusters, not yet decoded (`parse_runs`).
+        runs: &'a [u8],
+    },
+}
+
+/// The fixed part of a file record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Header {
+    /// The record's sequence number, which NTFS bumps when it reuses the record.
+    pub seq: u16,
+    /// `RECORD_IN_USE` and `RECORD_IS_DIRECTORY` bits.
+    pub flags: u16,
+    /// Reference to the base record when this is an extension record, else 0.
+    pub base: u64,
+    attrs_offset: usize,
+    used: usize,
+}
+
+impl Header {
+    /// Whether the record holds a file or folder.
+    pub(crate) fn in_use(&self) -> bool {
+        self.flags & RECORD_IN_USE != 0
+    }
+    /// Whether the record is a folder.
+    pub(crate) fn dir(&self) -> bool {
+        self.flags & RECORD_IS_DIRECTORY != 0
+    }
+}
+
+/// The header of a record (fixups already applied), if it is one.
+pub(crate) fn header(record: &[u8]) -> Option<Header> {
+    if record.get(0..4)? != b"FILE" {
+        return None;
+    }
+    let header = Header {
+        seq: u16_at(record, 0x10)?,
+        flags: u16_at(record, 0x16)?,
+        base: u64_at(record, 0x20)?,
+        attrs_offset: usize::from(u16_at(record, 0x14)?),
+        used: (u32_at(record, 0x18)? as usize).min(record.len()),
+    };
+    (header.attrs_offset >= 0x30 && header.attrs_offset < header.used).then_some(header)
+}
+
+/// The record's attributes in order, stopping at the end marker or anything out of bounds.
+pub(crate) fn attributes<'a>(record: &'a [u8], header: &Header) -> impl Iterator<Item = Attribute<'a>> + 'a {
+    let used = header.used;
+    let mut at = header.attrs_offset;
+    std::iter::from_fn(move || {
+        let kind = u32_at(record, at)?;
+        let len = u32_at(record, at + 4)? as usize;
+        if kind == ATTR_END || len < 0x18 || at + len > used {
+            return None;
+        }
+        let attr = record.get(at..at + len)?;
+        at += len;
+        let (non_resident, name_len) = (*attr.get(8)?, *attr.get(9)?);
+        let body = if non_resident == 0 {
+            let size = u32_at(attr, 0x10)? as usize;
+            let offset = usize::from(u16_at(attr, 0x14)?);
+            Body::Resident(attr.get(offset..offset.checked_add(size)?)?)
+        } else {
+            let runs = usize::from(u16_at(attr, 0x20)?);
+            Body::NonResident {
+                lowest_vcn: u64_at(attr, 0x10)?,
+                data_size: u64_at(attr, 0x30)?,
+                runs: attr.get(runs..)?,
+            }
+        };
+        Some(Attribute { kind, name_len, body })
+    })
+}
+
+/// One $`FILE_NAME`: a name of the file in folder `parent` (a file reference).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FileName {
+    /// File reference of the folder the name is in.
+    pub parent: u64,
+    /// The name's namespace (`NAMESPACE_*`).
+    pub namespace: u8,
+    /// The name, unpaired surrogates included.
+    pub name: Wtf8Buf,
+}
+
+/// Reads a $`FILE_NAME` value. None for a DOS 8.3 alias (the index keeps the long name beside it) and for a value too
+/// short for the name it claims. The alias is told apart before anything is decoded: a drive has millions of them
+/// and each used to cost two heap allocations to be thrown away.
+pub(crate) fn file_name(value: &[u8]) -> Option<FileName> {
+    if value.get(0x41) == Some(&NAMESPACE_DOS) {
+        return None;
+    }
+    let len = usize::from(*value.get(0x40)?);
+    let namespace = *value.get(0x41)?;
+    let raw = value.get(0x42..0x42 + 2 * len)?;
+    // One allocation, sized for an all-ASCII name (the usual one). An unpaired surrogate is kept.
+    let name = raw
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|unit| u16::from_le_bytes(*unit))
+        .collect();
+    Some(FileName {
+        parent: u64_at(value, 0)?,
+        namespace,
+        name,
+    })
+}
+
+/// Where a non-resident attribute list's bytes are, when they don't fit in the base record.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum AttributeList {
+    /// The list is in the record, as these bytes.
+    Resident(Vec<u8>),
+    /// The list is in clusters outside the record.
+    NonResident {
+        /// The clusters that hold the list.
+        runs: Vec<Run>,
+        /// The list's size in bytes.
+        size: u64,
+    },
+}
+
+/// What the index takes from one record.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Parsed {
+    /// The record's sequence number.
+    pub seq: u16,
+    /// Whether the record is in use.
+    pub in_use: bool,
+    /// Whether it is a folder.
+    pub dir: bool,
+    /// Base record reference for an extension record, else 0.
+    pub base: u64,
+    /// From $`STANDARD_INFORMATION`: last write time (base records only).
+    pub modified: Option<i64>,
+    /// Names, DOS 8.3 aliases left out.
+    pub names: Vec<FileName>,
+    /// Size of the unnamed data stream, from its first extent.
+    pub size: Option<u64>,
+    /// Where the attribute list is, for a record that has one.
+    pub attribute_list: Option<AttributeList>,
+}
+
+/// Parses one record in place (fixups are applied to `record`). None when it isn't a valid file record.
+pub(crate) fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
+    if record.get(0..4)? != b"FILE" || !apply_fixups(record, strict) {
+        return None;
+    }
+    let header = header(record)?;
+    let mut parsed = Parsed {
+        seq: header.seq,
+        in_use: header.in_use(),
+        dir: header.dir(),
+        base: header.base,
+        ..Default::default()
+    };
+    if !parsed.in_use {
+        return Some(parsed);
+    }
+    for attr in attributes(record, &header) {
+        match (attr.kind, attr.body) {
+            (ATTR_STANDARD_INFORMATION, Body::Resident(value)) => {
+                parsed.modified = i64_at(value, 0x08);
+            }
+            (ATTR_FILE_NAME, Body::Resident(value)) => {
+                if let Some(name) = file_name(value) {
+                    parsed.names.push(name);
+                }
+            }
+            (ATTR_DATA, body) if attr.name_len == 0 => match body {
+                Body::Resident(value) => parsed.size = Some(value.len() as u64),
+                Body::NonResident {
+                    lowest_vcn: 0,
+                    data_size,
+                    ..
+                } => parsed.size = Some(data_size),
+                Body::NonResident { .. } => {}
+            },
+            (ATTR_ATTRIBUTE_LIST, Body::Resident(value)) => {
+                parsed.attribute_list = Some(AttributeList::Resident(value.to_vec()));
+            }
+            (ATTR_ATTRIBUTE_LIST, Body::NonResident { data_size, runs, .. }) => {
+                parsed.attribute_list = parse_runs(runs)
+                    .ok()
+                    .map(|runs| AttributeList::NonResident { runs, size: data_size });
+            }
+            _ => {}
+        }
+    }
+    Some(parsed)
+}
+
+/// The records an attribute list points to for names and data (the base record's own number excluded).
+pub(crate) fn extension_records(list: &[u8], base: u64) -> Vec<u64> {
+    let mut records = Vec::new();
+    let mut at = 0;
+    while let (Some(kind), Some(len)) = (u32_at(list, at), u16_at(list, at + 4)) {
+        if len < 0x1A {
+            break;
+        }
+        if let Some(reference) = u64_at(list, at + 0x10) {
+            let number = reference & 0xFFFF_FFFF_FFFF;
+            if (kind == ATTR_FILE_NAME || kind == ATTR_DATA) && number != base && !records.contains(&number) {
+                records.push(number);
+            }
+        }
+        at += usize::from(len);
+    }
+    records
+}
+
+/// The unnamed $DATA extents of a record as (first VCN, data size when it's the first extent, runs):
+/// how the $MFT finds itself.
+pub(crate) fn data_extents(record: &[u8]) -> Vec<(u64, Option<u64>, Vec<Run>)> {
+    let Some(header) = header(record) else {
+        return Vec::new();
+    };
+    attributes(record, &header)
+        .filter(|a| a.kind == ATTR_DATA && a.name_len == 0)
+        .filter_map(|a| match a.body {
+            Body::NonResident {
+                lowest_vcn,
+                data_size,
+                runs,
+            } => Some((
+                lowest_vcn,
+                (lowest_vcn == 0).then_some(data_size),
+                parse_runs(runs).ok()?,
+            )),
+            Body::Resident(_) => None,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// Builds file records the way NTFS writes them, update sequence included.
+    pub(crate) struct RecordBuilder {
+        bytes: Vec<u8>,
+        at: usize,
+    }
+
+    impl RecordBuilder {
+        pub(crate) fn new(size: usize, seq: u16, flags: u16, base: u64) -> Self {
+            let mut bytes = vec![0u8; size];
+            bytes[0..4].copy_from_slice(b"FILE");
+            let count = size / FIXUP_STRIDE + 1;
+            bytes[4..6].copy_from_slice(&0x30u16.to_le_bytes());
+            bytes[6..8].copy_from_slice(&u16::try_from(count).unwrap().to_le_bytes());
+            bytes[0x10..0x12].copy_from_slice(&seq.to_le_bytes());
+            bytes[0x16..0x18].copy_from_slice(&flags.to_le_bytes());
+            bytes[0x1C..0x20].copy_from_slice(&u32::try_from(size).unwrap().to_le_bytes());
+            bytes[0x20..0x28].copy_from_slice(&base.to_le_bytes());
+            let attrs = (0x30 + 2 * count + 7) & !7;
+            bytes[0x14..0x16].copy_from_slice(&u16::try_from(attrs).unwrap().to_le_bytes());
+            RecordBuilder { bytes, at: attrs }
+        }
+
+        fn attribute(
+            &mut self,
+            kind: u32,
+            name: &[u16],
+            resident: Option<&[u8]>,
+            non_resident: Option<(u64, u64, &[u8])>,
+        ) -> &mut Self {
+            let header = if resident.is_some() { 0x18 } else { 0x40 };
+            let name_at = header;
+            let value_at = (name_at + 2 * name.len() + 7) & !7;
+            let body_len = resident.map_or_else(|| non_resident.unwrap().2.len(), <[u8]>::len);
+            let len = (value_at + body_len + 7) & !7;
+            let a = &mut self.bytes[self.at..self.at + len];
+            a[0..4].copy_from_slice(&kind.to_le_bytes());
+            a[4..8].copy_from_slice(&u32::try_from(len).unwrap().to_le_bytes());
+            a[9] = u8::try_from(name.len()).unwrap();
+            a[10..12].copy_from_slice(&u16::try_from(name_at).unwrap().to_le_bytes());
+            for (i, u) in name.iter().enumerate() {
+                a[name_at + 2 * i..name_at + 2 * i + 2].copy_from_slice(&u.to_le_bytes());
+            }
+            match (resident, non_resident) {
+                (Some(value), _) => {
+                    a[0x10..0x14].copy_from_slice(&u32::try_from(value.len()).unwrap().to_le_bytes());
+                    a[0x14..0x16].copy_from_slice(&u16::try_from(value_at).unwrap().to_le_bytes());
+                    a[value_at..value_at + value.len()].copy_from_slice(value);
+                }
+                (None, Some((lowest_vcn, data_size, runs))) => {
+                    a[8] = 1;
+                    a[0x10..0x18].copy_from_slice(&lowest_vcn.to_le_bytes());
+                    a[0x20..0x22].copy_from_slice(&u16::try_from(value_at).unwrap().to_le_bytes());
+                    a[0x30..0x38].copy_from_slice(&data_size.to_le_bytes());
+                    a[value_at..value_at + runs.len()].copy_from_slice(runs);
+                }
+                _ => unreachable!(),
+            }
+            self.at += len;
+            self
+        }
+
+        pub(crate) fn std_info(&mut self, modified: i64, attrs: u32) -> &mut Self {
+            let mut value = [0u8; 0x48];
+            value[0x08..0x10].copy_from_slice(&modified.to_le_bytes());
+            value[0x20..0x24].copy_from_slice(&attrs.to_le_bytes());
+            self.attribute(ATTR_STANDARD_INFORMATION, &[], Some(&value), None)
+        }
+
+        pub(crate) fn file_name(&mut self, parent: u64, namespace: u8, name: &str) -> &mut Self {
+            self.file_name_units(parent, namespace, &name.encode_utf16().collect::<Vec<u16>>())
+        }
+
+        /// A name as its UTF-16 units, which may hold an unpaired surrogate.
+        pub(crate) fn file_name_units(&mut self, parent: u64, namespace: u8, units: &[u16]) -> &mut Self {
+            let mut value = vec![0u8; 0x42 + 2 * units.len()];
+            value[0..8].copy_from_slice(&parent.to_le_bytes());
+            value[0x40] = u8::try_from(units.len()).unwrap();
+            value[0x41] = namespace;
+            for (i, u) in units.iter().enumerate() {
+                value[0x42 + 2 * i..0x44 + 2 * i].copy_from_slice(&u.to_le_bytes());
+            }
+            self.attribute(ATTR_FILE_NAME, &[], Some(&value), None)
+        }
+
+        pub(crate) fn data(&mut self, value: &[u8]) -> &mut Self {
+            self.attribute(ATTR_DATA, &[], Some(value), None)
+        }
+
+        pub(crate) fn data_runs(&mut self, stream: &str, lowest_vcn: u64, size: u64, runs: &[u8]) -> &mut Self {
+            let name: Vec<u16> = stream.encode_utf16().collect();
+            self.attribute(ATTR_DATA, &name, None, Some((lowest_vcn, size, runs)))
+        }
+
+        pub(crate) fn attribute_list(&mut self, entries: &[(u32, u64)]) -> &mut Self {
+            let mut value = Vec::new();
+            for &(kind, reference) in entries {
+                let mut entry = [0u8; 0x20];
+                entry[0..4].copy_from_slice(&kind.to_le_bytes());
+                entry[4..6].copy_from_slice(&0x20u16.to_le_bytes());
+                entry[0x10..0x18].copy_from_slice(&reference.to_le_bytes());
+                value.extend_from_slice(&entry);
+            }
+            self.attribute(ATTR_ATTRIBUTE_LIST, &[], Some(&value), None)
+        }
+
+        /// The finished record as written to disk: end marker, used size, and update sequence.
+        pub(crate) fn build(&mut self) -> Vec<u8> {
+            let mut bytes = self.bytes.clone();
+            bytes[self.at..self.at + 4].copy_from_slice(&ATTR_END.to_le_bytes());
+            bytes[0x18..0x1C].copy_from_slice(&u32::try_from(self.at + 8).unwrap().to_le_bytes());
+            let count = u16_at(&bytes, 6).unwrap() as usize;
+            let check = [0x5A, 0xA5];
+            bytes[0x30..0x32].copy_from_slice(&check);
+            for i in 1..count {
+                let end = i * FIXUP_STRIDE - 2;
+                let saved = [bytes[end], bytes[end + 1]];
+                bytes[0x30 + 2 * i..0x32 + 2 * i].copy_from_slice(&saved);
+                bytes[end..end + 2].copy_from_slice(&check);
+            }
+            bytes
+        }
+    }
+
+    #[test]
+    fn parses_a_file_with_hard_links_and_a_dos_alias() {
+        // 0x40000 (extended attributes) is NTFS-internal and must not read as "recall on open".
+        let mut record = RecordBuilder::new(1024, 7, RECORD_IN_USE, 0)
+            .std_info(133_000_000_000_000_000, 0x0040_0022 | 0x0004_0000)
+            .file_name(0x5 | (5 << 48), NAMESPACE_WIN32, "Long file name.txt")
+            .file_name(0x5 | (5 << 48), NAMESPACE_DOS, "LONGFI~1.TXT")
+            .file_name(0x28 | (2 << 48), NAMESPACE_POSIX, "a much longer hard link name.txt")
+            .data(b"hello")
+            .build();
+        // The last name spans the first 512-byte fixup boundary: it decodes because fixups go first.
+        let parsed = parse(&mut record, true).unwrap();
+        assert!(parsed.in_use && !parsed.dir);
+        assert_eq!((parsed.seq, parsed.base, parsed.size), (7, 0, Some(5)));
+        assert_eq!(parsed.modified, Some(133_000_000_000_000_000));
+        let names: Vec<(u64, &[u8])> = parsed.names.iter().map(|n| (n.parent, n.name.as_bytes())).collect();
+        assert_eq!(
+            names,
+            [
+                (0x5 | (5 << 48), b"Long file name.txt".as_slice()),
+                (0x28 | (2 << 48), b"a much longer hard link name.txt")
+            ]
+        );
+    }
+
+    fn name_value(namespace: u8, name: &str) -> Vec<u8> {
+        let units: Vec<u16> = name.encode_utf16().collect();
+        let mut value = vec![0u8; 0x42 + 2 * units.len()];
+        value[0..8].copy_from_slice(&(0x5u64 | (5 << 48)).to_le_bytes());
+        value[0x40] = u8::try_from(units.len()).unwrap();
+        value[0x41] = namespace;
+        for (i, u) in units.iter().enumerate() {
+            value[0x42 + 2 * i..0x44 + 2 * i].copy_from_slice(&u.to_le_bytes());
+        }
+        value
+    }
+
+    #[test]
+    fn names_from_a_damaged_disk_never_panic() {
+        let full = "é".repeat(255);
+        assert_eq!(
+            file_name(&name_value(NAMESPACE_WIN32, &full)).unwrap().name,
+            full.as_str()
+        );
+        let value = name_value(NAMESPACE_WIN32, "abc");
+        // Every cut of the value, with every length byte over each cut, answers without panicking.
+        for cut in 0..value.len() {
+            for len in [0u8, 1, 3, 4, 254, 255] {
+                let mut part = value[..cut].to_vec();
+                if part.len() > 0x40 {
+                    part[0x40] = len;
+                }
+                let _ = file_name(&part);
+            }
+        }
+        assert_eq!(file_name(&value[..0x41]), None);
+        assert_eq!(file_name(&value[..0x42]), None);
+        let mut short = value.clone();
+        short[0x40] = 4;
+        assert_eq!(file_name(&short), None);
+        // An unpaired surrogate is kept, and shows as U+FFFD.
+        let mut broken = name_value(NAMESPACE_WIN32, "ab");
+        broken[0x42..0x44].copy_from_slice(&0xD800u16.to_le_bytes());
+        let name = file_name(&broken).unwrap().name;
+        assert_eq!(
+            crate::wtf8::to_wide(name.as_bytes()).unwrap(),
+            [0xD800, u16::from(b'b')]
+        );
+        assert_eq!(crate::wtf8::lossy(name.as_bytes()), "\u{FFFD}b");
+    }
+
+    #[test]
+    fn non_resident_sizes_come_from_the_first_extent() {
+        let runs = [0x21, 0x10, 0x00, 0x01, 0x00];
+        let mut record = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
+            .std_info(1, 0x20)
+            .file_name(5, NAMESPACE_WIN32_AND_DOS, "big.iso")
+            .data_runs("Zone.Identifier", 0, 99, &runs)
+            .data_runs("", 0, 4_700_000_000, &runs)
+            .build();
+        assert_eq!(parse(&mut record, true).unwrap().size, Some(4_700_000_000));
+        // A later extent (in an extension record) says nothing about the size.
+        let mut extension = RecordBuilder::new(1024, 3, RECORD_IN_USE, 0x4d | (1 << 48))
+            .data_runs("", 16, 0, &runs)
+            .build();
+        let parsed = parse(&mut extension, true).unwrap();
+        assert_eq!(
+            (parsed.base, parsed.size, parsed.modified),
+            (0x4d | (1 << 48), None, None)
+        );
+    }
+
+    #[test]
+    fn directories_free_records_and_garbage() {
+        let mut dir = RecordBuilder::new(4096, 2, RECORD_IN_USE | RECORD_IS_DIRECTORY, 0)
+            .file_name(5, 1, "Users")
+            .build();
+        let parsed = parse(&mut dir, true).unwrap();
+        assert!(parsed.dir && parsed.size.is_none());
+        let mut free = RecordBuilder::new(1024, 9, 0, 0).file_name(5, 1, "deleted.txt").build();
+        let parsed = parse(&mut free, true).unwrap();
+        assert!(!parsed.in_use && parsed.names.is_empty());
+        assert!(parse(&mut vec![0u8; 1024], true).is_none());
+        let mut baad = dir.clone();
+        baad[0..4].copy_from_slice(b"BAAD");
+        assert!(parse(&mut baad, true).is_none());
+    }
+
+    #[test]
+    fn torn_records_fail_only_strict_parsing() {
+        let mut record = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
+            .file_name(5, 1, "a.txt")
+            .build();
+        record[1022] ^= 0xFF;
+        assert!(parse(&mut record.clone(), true).is_none());
+        // Records the file system hands out may come with fixups already applied.
+        let mut fixed = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
+            .file_name(5, 1, "a.txt")
+            .build();
+        assert!(apply_fixups(&mut fixed, true));
+        assert_eq!(parse(&mut fixed.clone(), false).unwrap().names[0].name, "a.txt");
+    }
+
+    #[test]
+    fn attribute_lists_point_to_extension_records() {
+        let mut record = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
+            .std_info(1, 0)
+            .attribute_list(&[
+                (ATTR_STANDARD_INFORMATION, 50),
+                (ATTR_FILE_NAME, 0x3d | (1 << 48)),
+                (ATTR_DATA, 62),
+                (ATTR_DATA, 62),
+                (ATTR_FILE_NAME, 50),
+            ])
+            .build();
+        let parsed = parse(&mut record, true).unwrap();
+        let Some(AttributeList::Resident(list)) = parsed.attribute_list else {
+            panic!("no list")
+        };
+        assert_eq!(extension_records(&list, 50), [61, 62]);
+    }
+
+    #[test]
+    fn decodes_data_runs() {
+        // 0x10 clusters at 0x100, then 0x20 at 0x100 - 0x80 = 0x80, a sparse run, then 1 at +0x10.
+        let runs = parse_runs(&[
+            0x21, 0x10, 0x00, 0x01, 0x11, 0x20, 0x80, 0x01, 0x05, 0x11, 0x01, 0x10, 0x00,
+        ])
+        .unwrap();
+        assert_eq!(
+            runs,
+            [
+                Run {
+                    lcn: Some(0x100),
+                    clusters: 0x10
+                },
+                Run {
+                    lcn: Some(0x80),
+                    clusters: 0x20
+                },
+                Run { lcn: None, clusters: 5 },
+                Run {
+                    lcn: Some(0x90),
+                    clusters: 1
+                }
+            ]
+        );
+        assert!(parse_runs(&[0x21, 0x10]).is_err());
+        assert!(parse_runs(&[0x11, 0x01, 0xF0, 0x00]).is_err());
+        let mut record = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
+            .data_runs("", 0, 0x4000, &[0x21, 0x10, 0x00, 0x01, 0x00])
+            .build();
+        apply_fixups(&mut record, true);
+        assert_eq!(
+            data_extents(&record),
+            [(
+                0,
+                Some(0x4000),
+                vec![Run {
+                    lcn: Some(0x100),
+                    clusters: 0x10
+                }]
+            )]
+        );
+    }
+
+    #[test]
+    fn run_offsets_that_add_up_past_an_i64_are_refused() {
+        // An input the `ntfs_parts` fuzz target found.
+        assert!(parse_runs(include_bytes!("../tests/data/fuzz/runs-offset-overflow.bin")).is_err());
+        // The same by hand: two runs, each 2^63 - 1 clusters further on.
+        let far = [0x81, 1, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F];
+        assert_eq!(parse_runs(&[&far[..], &[0]].concat()).map(|runs| runs.len()), Ok(1));
+        assert!(parse_runs(&[&far[..], &far[..], &[0]].concat()).is_err());
+    }
+}

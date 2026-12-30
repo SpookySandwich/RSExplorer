@@ -1,0 +1,85 @@
+[package]
+name = "rsexplorer"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.100"
+publish = false
+
+[features]
+# Supply isolated Home and Gallery data and a made-up search index to the private desktop test runner.
+comparison = ["rsexplorer-index/any-pipe"]
+
+[dependencies]
+accesskit = "0.24"
+async-channel = "2.5"
+flate2 = "1.1"
+futures-channel = "0.3"
+gpui = { git = "https://github.com/longbridge/gpui-fast", rev = "e9b0cf9aca0fd72b692396196a355caf96bc7bce", default-features = false, features = ["windows-manifest"] }
+gpui_windows = { git = "https://github.com/longbridge/gpui-fast", rev = "e9b0cf9aca0fd72b692396196a355caf96bc7bce", default-features = false }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
+percent-encoding = "2.3"
+raw-window-handle = "0.6"
+roxmltree = "0.21"
+rsexplorer-index = { path = "rsexplorer-index", default-features = false }
+serde_json = "1"
+unicode-segmentation = "1.12"
+winreg = { version = "0.56", features = ["transactions"] }
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+    "ApplicationModel_AppExtensions",
+    "Foundation_Collections",
+    "Graphics_Imaging",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_NetworkManagement_WindowsFirewall",
+    "Win32_Security",
+    "Win32_Storage_CloudFilters",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_IndexServer",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Environment",
+    "Win32_System_IO",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Search",
+    "Win32_System_Search_Common",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_System_Variant",
+    "Win32_System_WindowsProgramming",
+    "Win32_System_WinRT",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+# An index of a folder of its own, for the tests of the search.
+rsexplorer-index = { path = "rsexplorer-index", default-features = false, features = ["rehearsal"] }
+
+[patch."https://github.com/longbridge/gpui-fast"]
+gpui = { path = "gpui-fast/crates/gpui" }
+gpui_windows = { path = "gpui-fast/crates/gpui_windows" }
+
+[patch.crates-io]
+accesskit_windows = { path = "vendor/accesskit_windows" }

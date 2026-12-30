@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push makes the run before it pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  test:
+    name: Format, clippy and tests
+    # Windows Server 2025. GitHub has no x64 runner with Windows 11. A test that needs more than the
+    # server has says so and prints "Skipped:"; the last step lists those.
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up the account as on Windows 11
+        run: |
+          # The runner has the short name of the temporary folder, C:\Users\RUNNER~1\..., and Windows Server
+          # shows no thumbnails until this is off.
+          "TEMP=$env:LOCALAPPDATA\Temp", "TMP=$env:LOCALAPPDATA\Temp" >> $env:GITHUB_ENV
+          Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced IconsOnly 0
+      - name: Install the Rust version of rust-toolchain.toml
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install --no-self-update
+          rustup component add clippy rustfmt
+      - name: Check the format
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo fmt --check
+          cargo fmt --check --manifest-path rsexplorer-index/Cargo.toml
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            .
+            rsexplorer-index
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The build script checks locales/*.toml: a translation that is missing, unknown or drops a placeholder stops it.
+      - name: Clippy, the program
+        run: cargo clippy --locked --release --all-targets -- -D warnings
+      - name: Clippy, the search service
+        run: cargo clippy --locked --release --features rehearsal --all-targets --manifest-path rsexplorer-index/Cargo.toml -- -D warnings
+      - name: Test the program
+        run: cargo test --locked --release --no-fail-fast -- --show-output 2>&1 | Tee-Object -FilePath tests.txt
+      - name: Test the search service
+        if: ${{ !cancelled() }}
+        run: cargo test --locked --release --no-fail-fast --features rehearsal --manifest-path rsexplorer-index/Cargo.toml -- --show-output 2>&1 | Tee-Object -FilePath tests-index.txt
+      - name: List what was skipped
+        if: ${{ !cancelled() }}
+        run: |
+          $skipped = Get-Content tests.txt, tests-index.txt -ErrorAction Ignore | Where-Object { $_ -like 'Skipped: *' } | Sort-Object -Unique
+          "### Skipped on this runner: $(@($skipped).Count)" >> $env:GITHUB_STEP_SUMMARY
+          $skipped | ForEach-Object { "- $($_.Substring(9))" } >> $env:GITHUB_STEP_SUMMARY
+
+  package:
+    name: Release build, ZIP and setup
+    runs-on: windows-2025
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust version of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target/publish
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build as for a release
+        run: ./tools/package/Build-Release.ps1
+      - name: Check that the changelog has this version
+        run: ./tools/package/Get-ReleaseNotes.ps1
+      - name: Make the portable ZIP
+        run: ./tools/package/New-RSExplorerPackage.ps1
+      - name: Check the ZIP
+        run: ./tools/package/Test-RSExplorerPackage.ps1
+      - name: Make the setup from the same files
+        run: ./tools/package/New-RSExplorerSetup.ps1
+      # The machine is thrown away afterwards, so RSExplorer is installed, updated and uninstalled for real.
+      - name: Install, update and uninstall it
+        run: ./tools/package/Test-SetupOnRunner.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: packages
+          path: |
+            target/package/*.exe
+            target/package/*.zip
+            target/package/pictures
+          retention-days: 7

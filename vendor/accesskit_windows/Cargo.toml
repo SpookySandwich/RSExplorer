@@ -1,0 +1,43 @@
+# accesskit_windows 0.34.0 from crates.io, without its examples and tests.
+# Changed for RSExplorer in src/node.rs, where each place says "RSExplorer". File Explorer
+# describes its file list with parts of UI Automation the published crate leaves out:
+#   - a column heading that opens a list is a split button, inside a header
+#   - ItemStatus, taken from the state description
+#   - AcceleratorKey and AccessKey
+#   - the Grid, GridItem, Table and TableItem patterns
+#   - Invoke on an item that has an action besides being selected
+[package]
+edition = "2024"
+rust-version = "1.85"
+name = "accesskit_windows"
+version = "0.34.0"
+authors = ["The AccessKit contributors"]
+description = "AccessKit UI accessibility infrastructure: Windows adapter"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/AccessKit/accesskit"
+
+[lib]
+doctest = false
+
+[dependencies]
+accesskit = "0.24.1"
+accesskit_consumer = "0.38.0"
+hashbrown = { version = "0.16", default-features = false, features = ["default-hasher"] }
+static_assertions = "1.1.0"
+windows-core = "0.62.0"
+
+[dependencies.windows]
+version = "0.62.0"
+features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+]

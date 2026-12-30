@@ -1,0 +1,36 @@
+RSExplorer {release} for Windows 11 x64, portable
+
+This is the version without a setup. Extract the whole ZIP to a folder you
+will keep and open RSExplorer.exe. Select Start browsing. Nothing is
+installed before that.
+
+Windows then asks you to approve the search service (rsexplorer-index.exe).
+It reads the names, sizes and dates of the files on this PC's NTFS drives
+from the drives' own file tables and keeps them in an index. It never opens
+your files and sends nothing over a network. If you refuse, searches read the
+folders instead and RSExplorer asks again the next time you start it.
+
+Settings are kept in %LOCALAPPDATA%\RSExplorer, not in this folder.
+
+Setting RSExplorer as the default file manager requires your confirmation.
+It handles folders, drives and Win+E for this Windows account and starts
+at sign-in. Before moving the app, turn off Default file manager in RSExplorer
+Settings or run RSExplorer.exe --restore-defaults and confirm.
+
+To uninstall, run RSExplorer.exe --uninstall before you delete the folder. It
+restores your previous file manager and removes the search service with its
+index.
+
+RSExplorer-setup.exe installs the same files, adds RSExplorer to the Start
+menu and to the installed apps, and updates it. Extracting a ZIP to
+%LOCALAPPDATA%\Programs\RSExplorer and running the setup later is fine: the
+setup takes that folder over.
+
+LICENSE.txt (GPL 3.0 or later) covers RSExplorer's original work. Its source
+is at https://github.com/SpookySandwich/RSExplorer. RSExplorer uses a modified
+copy of GPUI Fast (Apache 2.0). Its license is licenses/GPUI-Fast.txt. The
+search service is made from glint (MIT). Its license is licenses/glint.txt.
+See licenses/Dependencies.txt for dependency notices and
+licenses/Rust-standard-library.html for Rust's own library.
+SHA256SUMS.txt lists the files in this package.
+

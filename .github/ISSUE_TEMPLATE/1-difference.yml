@@ -1,0 +1,44 @@
+name: Differs from File Explorer
+description: RSExplorer looks, says or does something else than File Explorer in the same place.
+title: "Differs: "
+labels: [difference]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        RSExplorer should look and work like File Explorer, so a difference is a bug. Two pictures of the same folder show it best.
+        **Before you add a picture, check it for private file names.** The navigation pane shows your own pinned folders.
+  - type: input
+    id: where
+    attributes:
+      label: Where is it?
+      placeholder: For example, the right-click menu of a ZIP file
+    validations:
+      required: true
+  - type: textarea
+    id: explorer
+    attributes:
+      label: File Explorer
+      description: What it does or shows. Paste a picture here.
+    validations:
+      required: true
+  - type: textarea
+    id: rsexplorer
+    attributes:
+      label: RSExplorer
+      description: What it does or shows instead. Paste a picture of the same folder at the same size.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: RSExplorer's version is at the bottom of its Settings page. For Windows, press Win+R and run winver.
+      placeholder: RSExplorer 0.1.0, Windows 11 25H2 build 26200.1234
+    validations:
+      required: true
+  - type: input
+    id: display
+    attributes:
+      label: Display scale, theme and language
+      placeholder: 150%, dark, English

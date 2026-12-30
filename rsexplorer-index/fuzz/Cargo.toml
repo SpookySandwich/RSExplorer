@@ -1,0 +1,71 @@
+# The fuzz targets for what the service reads: README.md in the folder above says how to run them. A crate of its own,
+# because libFuzzer needs a nightly compiler: our build, tests and lock file know nothing of it.
+[package]
+name = "rsexplorer-index-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rsexplorer-index = { path = ".." }
+
+[workspace]
+
+# What the targets share (src/lib.rs).
+[lib]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mft_record"
+path = "fuzz_targets/mft_record.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mft_scan"
+path = "fuzz_targets/mft_scan.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ntfs_parts"
+path = "fuzz_targets/ntfs_parts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "usn_page"
+path = "fuzz_targets/usn_page.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "snapshot"
+path = "fuzz_targets/snapshot.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "query"
+path = "fuzz_targets/query.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pipe_request"
+path = "fuzz_targets/pipe_request.rs"
+test = false
+doc = false
+bench = false
