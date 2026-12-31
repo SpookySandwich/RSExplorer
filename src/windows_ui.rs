@@ -1,5 +1,7 @@
 mod menu_theme;
+mod placement;
 mod settings;
+pub(crate) use placement::Placement;
 use settings::refresh as refresh_system_effects;
 use std::{
     collections::{HashMap, HashSet},
@@ -7,9 +9,8 @@ use std::{
 };
 
 use gpui::{
-    App, AppContext, Bounds, Context, Global, Pixels, Result, TitlebarOptions, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowId, WindowOptions, point, px,
-    size,
+    App, AppContext, Context, Global, Result, TitlebarOptions, Window, WindowBackgroundAppearance,
+    WindowBounds, WindowHandle, WindowId, WindowOptions, px, size,
 };
 use windows::Win32::{
     Foundation::{HWND, WPARAM},
@@ -31,6 +32,9 @@ use crate::{app_icon::WindowIcons, owner_hwnd, tabs::Workspace};
 struct WindowChrome {
     supported_windows: HashSet<WindowId>,
     icons: HashMap<WindowId, WindowIcons>,
+    /// Where the open windows are, and where the next one opens.
+    places: HashMap<WindowId, Placement>,
+    next_place: Option<Placement>,
     settings: settings::Settings,
     idle_release: Option<gpui::Task<()>>,
     show_scrollbars: bool,
@@ -110,6 +114,9 @@ pub(crate) fn init(cx: &mut App) {
         let state = cx.global_mut::<WindowChrome>();
         state.supported_windows.remove(&id);
         state.icons.remove(&id);
+        if let Some(place) = state.places.remove(&id) {
+            remember_place(state, place.closed(state.next_place.as_ref()));
+        }
         if cx.windows().is_empty() {
             crate::launch::relay::finish_first(cx);
             // Defer until the closing Window and its renderer are gone.
@@ -193,6 +200,9 @@ pub(crate) fn open_workspace(
             });
         crate::app::prepare_place(&place, show_hidden, None, cx);
     }
+    let saved = preferences.as_ref().and_then(|prefs| prefs.window.clone());
+    let next = &mut cx.global_mut::<WindowChrome>().next_place;
+    *next = next.take().or(saved);
     build_window(cx, preferences.is_some(), None, |cx| {
         let workspace = Workspace::new(initial, preferences, restore_session, cx);
         if let Some(path) = selected {
@@ -227,57 +237,29 @@ pub(crate) fn first_place(
     )
 }
 
-// GPUI takes client sizes. Keep the frame inside the monitor work area even
-// when scaling leaves less than the usual 1213 × 726.5 logical pixels.
-fn initial_bounds(work_area: Bounds<Pixels>, source: Option<Bounds<Pixels>>) -> Bounds<Pixels> {
-    let preferred = source.map_or(size(px(1213.), px(726.5)), |bounds| bounds.size);
-    let available = size(
-        (work_area.size.width - px(24.)).max(px(1.)),
-        (work_area.size.height - px(16.)).max(px(1.)),
-    );
-    let dimensions = size(
-        preferred.width.min(available.width),
-        preferred.height.min(available.height),
-    );
-    let top_left = work_area.origin + point(px(12.), px(8.));
-    let room = point(
-        available.width - dimensions.width,
-        available.height - dimensions.height,
-    );
-    let origin = source.map_or_else(
-        || top_left + room * 0.5,
-        |source| {
-            let staggered = source.origin + point(px(24.), px(24.));
-            let corner = top_left + room;
-            point(
-                if staggered.x > corner.x {
-                    top_left.x
-                } else {
-                    staggered.x.max(top_left.x)
-                },
-                if staggered.y > corner.y {
-                    top_left.y
-                } else {
-                    staggered.y.max(top_left.y)
-                },
-            )
-        },
-    );
-    Bounds::new(origin, dimensions)
-}
-
 pub(crate) fn build_window(
     cx: &mut App,
     activate: bool,
     source: Option<&Window>,
     build: impl FnOnce(&mut Context<Workspace>) -> Workspace,
 ) -> Result<WindowHandle<Workspace>> {
-    let display = source
-        .and_then(|window| window.display(cx))
+    let chrome = cx.global::<WindowChrome>();
+    let place = chrome.next_place.as_ref().filter(|_| source.is_none());
+    let display = place
+        .and_then(|place| place.display(cx))
+        .or_else(|| source.and_then(|window| window.display(cx)))
         .or_else(|| cx.primary_display());
     let window_bounds = display.as_ref().map(|display| {
-        let source = source.map(|window| window.window_bounds().get_bounds());
-        WindowBounds::Windowed(initial_bounds(display.visible_bounds(), source))
+        let area = display.visible_bounds();
+        match place.map(|place| place.restored(area, chrome.places.values())) {
+            Some(bounds) if activate => bounds,
+            // Maximizing a window would also activate it.
+            Some(bounds) => WindowBounds::Windowed(bounds.get_bounds()),
+            None => {
+                let source = source.map(|window| window.window_bounds().get_bounds());
+                WindowBounds::Windowed(placement::initial_bounds(area, source))
+            }
+        }
     });
     let opened = cx.open_window(
         WindowOptions {
@@ -297,6 +279,7 @@ pub(crate) fn build_window(
         },
         |window, cx| {
             refresh_icons(window, cx);
+            follow_place(window, cx);
             crate::icons::prepare_toolbar(window, cx);
             if let Some(hwnd) = workspace_hwnd(window) {
                 // Foreground windows inherit Windows' input cues. A window
@@ -336,8 +319,11 @@ pub(crate) fn build_window(
                     cx.notify();
                 })
                 .detach();
-                cx.observe_window_bounds(window, |_, window, cx| refresh_icons(window, cx))
-                    .detach();
+                cx.observe_window_bounds(window, |_, window, cx| {
+                    refresh_icons(window, cx);
+                    follow_place(window, cx);
+                })
+                .detach();
                 cx.observe_window_display(window, |_, window, cx| refresh_icons(window, cx))
                     .detach();
                 let mut made = build(cx);
@@ -419,6 +405,25 @@ pub(crate) fn new_window(initial: Option<PathBuf>, cx: &mut App) -> Result<()> {
     let window = open_workspace(cx, initial, None, Some(crate::prefs::load()), false)?;
     let _ = window.update(cx, |workspace, _, cx| workspace.begin_at_place(cx));
     Ok(())
+}
+
+/// A new window is where it was put. Only what happens to it after that is the user's choice.
+fn follow_place(window: &Window, cx: &mut App) {
+    let Some(place) = Placement::of(window, cx) else {
+        return;
+    };
+    let id = window.window_handle().window_id();
+    let state = cx.global_mut::<WindowChrome>();
+    if let Some(before) = state.places.insert(id, place.clone()) {
+        remember_place(state, place.moved(&before, state.next_place.as_ref()));
+    }
+}
+
+fn remember_place(state: &mut WindowChrome, place: Option<Placement>) {
+    if let Some(place) = place {
+        crate::prefs::save_window(place.clone());
+        state.next_place = Some(place);
+    }
 }
 
 fn refresh_icons(window: &Window, cx: &mut App) {
@@ -564,23 +569,5 @@ mod tests {
         saved.tabs.clear();
         assert_eq!(first(None, &saved, true), home);
         assert_eq!(first_place(None, None, false).unwrap(), home);
-    }
-
-    #[test]
-    fn opens_inside_small_or_offset_work_areas() {
-        for (x, y, width, height) in [(0., 0., 1024., 540.), (-1920., 48., 1920., 1032.)] {
-            let area = Bounds::new(point(px(x), px(y)), size(px(width), px(height)));
-            let first = initial_bounds(area, None);
-            let next = initial_bounds(area, Some(first));
-            for bounds in [first, next] {
-                assert!(bounds.left() >= area.left());
-                assert!(bounds.top() >= area.top());
-                assert!(bounds.right() <= area.right());
-                assert!(bounds.bottom() <= area.bottom());
-            }
-            if width > 1300. {
-                assert_eq!(next.origin.x, first.origin.x + px(24.));
-            }
-        }
     }
 }

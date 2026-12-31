@@ -12,6 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::folder_views::FolderView;
 use crate::listing::{SortColumn, SortSpec};
+use crate::windows_ui::Placement;
 
 const SETTINGS_FILE: &str = "preferences.txt";
 const LOCK_FILE: &str = "preferences.lock";
@@ -210,6 +211,7 @@ pub(crate) struct Preferences {
     welcome_complete: bool,
     pub(crate) sort: SortSpec,
     pub(crate) folder_view: FolderView,
+    pub(crate) window: Option<Placement>,
 }
 
 #[derive(Clone, Copy)]
@@ -247,6 +249,7 @@ impl Default for Preferences {
             welcome_complete: false,
             sort: SortSpec::default(),
             folder_view: FolderView::default(),
+            window: None,
         }
     }
 }
@@ -276,6 +279,10 @@ pub(crate) fn save_show_hidden(show_hidden: bool) {
 
 pub(crate) fn save_show_file_extensions(show_file_extensions: bool) {
     enqueue(Change::ShowFileExtensions(show_file_extensions));
+}
+
+pub(crate) fn save_window(place: Placement) {
+    enqueue(Change::Window(place));
 }
 
 static WELCOME_DUE: AtomicBool = AtomicBool::new(false);
@@ -312,6 +319,7 @@ enum Change {
     Tabs(Vec<PathBuf>, usize),
     ShowHidden(bool),
     ShowFileExtensions(bool),
+    Window(Placement),
     WelcomeComplete,
     Folder(PathBuf, folders::View),
     Results(PathBuf, folders::View),
@@ -338,6 +346,7 @@ struct Updates {
     tabs: Option<(Vec<PathBuf>, usize)>,
     show_hidden: Option<bool>,
     show_file_extensions: Option<bool>,
+    window: Option<Placement>,
     welcome_complete: bool,
     folders: folders::Book,
     results: folders::Book,
@@ -414,6 +423,7 @@ fn start_writer(directory: PathBuf) -> io::Result<mpsc::Sender<Request>> {
                         Request::Save(Change::ShowFileExtensions(show_file_extensions)) => {
                             pending.show_file_extensions = Some(show_file_extensions);
                         }
+                        Request::Save(Change::Window(place)) => pending.window = Some(place),
                         Request::Save(Change::WelcomeComplete) => pending.welcome_complete = true,
                         Request::Save(Change::Folder(path, view)) => {
                             pending.folders.set(path, view)
@@ -437,8 +447,12 @@ fn start_writer(directory: PathBuf) -> io::Result<mpsc::Sender<Request>> {
                             let _ = notify.send(());
                         }
                     }
-                    // Coalesce live divider drags. Flush still wakes the writer immediately.
-                    let next = if pending.layout.is_some() || !pending.folders.empty() {
+                    // Coalesce live drags of dividers and windows. Flush still wakes the writer
+                    // immediately.
+                    let next = if pending.layout.is_some()
+                        || pending.window.is_some()
+                        || !pending.folders.empty()
+                    {
                         requests.recv_timeout(Duration::from_millis(125)).ok()
                     } else {
                         requests.try_recv().ok()
@@ -475,6 +489,7 @@ fn write_updates(directory: &Path, updates: Updates) -> io::Result<()> {
         && updates.tabs.is_none()
         && updates.show_hidden.is_none()
         && updates.show_file_extensions.is_none()
+        && updates.window.is_none()
         && !updates.welcome_complete
         && updates.folders.empty()
         && updates.results.empty()
@@ -506,6 +521,9 @@ fn write_updates(directory: &Path, updates: Updates) -> io::Result<()> {
     }
     if let Some(show_file_extensions) = updates.show_file_extensions {
         updated.show_file_extensions = show_file_extensions;
+    }
+    if updates.window.is_some() {
+        updated.window = updates.window;
     }
     updated.welcome_complete |= updates.welcome_complete;
     updated.folders.merge(updates.folders);
@@ -574,6 +592,7 @@ fn decode(text: &str) -> io::Result<Preferences> {
                     preferences.folder_view = mode;
                 }
             }
+            ("window", place) => preferences.window = place.parse().ok(),
             ("folder", data) => {
                 preferences.folders.decode_line(data);
             }
@@ -604,6 +623,9 @@ fn encode(preferences: &Preferences) -> String {
         preferences.sort.descending,
     );
     let _ = writeln!(data, "welcome_complete={}", preferences.welcome_complete);
+    if let Some(place) = &preferences.window {
+        let _ = writeln!(data, "window={place}");
+    }
     preferences.layout.append(&mut data);
     preferences.folders.append("folder", &mut data);
     preferences.results.append("results", &mut data);
@@ -698,6 +720,8 @@ mod tests {
             PathBuf::from(crate::settings_page::LOCATION),
         ];
         original.active_tab = 2;
+        original.window = "one 12.5 8 640 480 true".parse().ok();
+        assert!(original.window.is_some());
         original.welcome_complete = true;
         let decoded = decode(&encode(&original)).unwrap();
         assert_eq!(decoded, original);
