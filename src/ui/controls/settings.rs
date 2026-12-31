@@ -841,6 +841,19 @@ impl<'a, E: Render + 'static> Page<'a, E> {
                 .text_size(px(if compact { 23. } else { TITLE.0 }))
                 .line_height(px(if compact { 30. } else { TITLE.1 })),
         );
+        // Beside the button there has to be room for the hint. If not it scrolls with the options.
+        let narrow = self.window.viewport_size().width < px(NARROW);
+        let hint = div()
+            .min_w_0()
+            .text_size(px(CAPTION.0))
+            .line_height(px(CAPTION.1))
+            .text_color(theme.second_ink())
+            .child(hint);
+        let (below, beside) = if narrow {
+            (Some(hint.flex_none().pt(px(BELOW))), None)
+        } else {
+            (None, Some(hint.flex_1()))
+        };
         let body = div()
             .id("welcome-options")
             .flex()
@@ -853,7 +866,8 @@ impl<'a, E: Render + 'static> Page<'a, E> {
             .overflow_y_scroll()
             .track_scroll(scroll)
             .child(intro)
-            .children(options);
+            .children(options)
+            .children(below);
         let footer = div()
             .flex_none()
             .w_full()
@@ -861,16 +875,9 @@ impl<'a, E: Render + 'static> Page<'a, E> {
             .pt(px(if compact { 8. } else { 16. }))
             .flex()
             .items_center()
+            .justify_end()
             .gap(px(16.))
-            .child(
-                div()
-                    .min_w_0()
-                    .flex_1()
-                    .text_size(px(CAPTION.0))
-                    .line_height(px(CAPTION.1))
-                    .text_color(theme.second_ink())
-                    .child(hint),
-            )
+            .children(beside)
             .child(submit);
         let page = self
             .sheet("welcome-page")
