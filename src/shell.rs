@@ -1215,7 +1215,7 @@ fn set_ole_drop_effect(
 }
 
 mod new_item;
-pub(crate) use new_item::{NewType, new_types};
+pub(crate) use new_item::{NewType, new_types, value as registered_text};
 
 /// Windows Server lacks some of what Windows 11 has. A test that needs such a thing prints
 /// "Skipped:" with the reason and leaves out that check alone. On Windows 11 none is left out.

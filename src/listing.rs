@@ -4,6 +4,7 @@ use crate::shell::{rights::Rights, types::Suffix};
 use windows::Win32::Foundation::{
     ERROR_BAD_NETPATH, ERROR_CANCELLED, ERROR_NO_UNICODE_TRANSLATION,
 };
+mod added;
 pub(crate) mod directory;
 pub(crate) mod groups;
 pub(crate) mod names;
@@ -318,7 +319,7 @@ pub enum Section {
     Lead,
     /// A Quick Access row; `pinned` draws the thumbtack Explorer shows on its pins.
     QuickAccess { pinned: bool },
-    /// A synced OneDrive root, which opens the tree section.
+    /// A synced folder such as OneDrive, which opens the tree section.
     Tree,
     /// A drive, which This PC owns.
     Drive,
@@ -1165,22 +1166,8 @@ pub(crate) fn locations(quick: &crate::shell::home::QuickAccess) -> Vec<Location
         .collect();
     }
     locations.extend(pins);
-    // Explorer's tree section opens with the synced OneDrive roots.
-    locations.extend(one_drive_roots().into_iter().map(|path| {
-        // The sync provider registers a shorter name with the Shell than the directory has,
-        // and Explorer shows that one.
-        let label = shell_name(&path).unwrap_or_else(|| {
-            path.file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        });
-        Location {
-            label,
-            path,
-            section: Section::Tree,
-        }
-    }));
-
+    // Explorer's tree section opens with these.
+    locations.extend(added::synced());
     append_drives(&mut locations);
     locations
 }
@@ -1204,20 +1191,11 @@ fn append_drives(locations: &mut Vec<Location>) {
     }
 }
 
-/// True when the Windows Subsystem for Linux is installed, which is when Explorer shows
-/// its Linux node under the tree. The answer cannot change while the app runs.
+/// Whether Explorer shows its Linux node under the tree. Every Windows has a `wsl.exe`, which only
+/// offers to install the rest. The answer cannot change while the app runs.
 pub(crate) fn linux_available() -> bool {
-    use std::sync::OnceLock;
-
-    static AVAILABLE: OnceLock<bool> = OnceLock::new();
-    *AVAILABLE.get_or_init(|| {
-        let mut path = PathBuf::from(
-            std::env::var_os("SystemRoot").unwrap_or_else(|| OsString::from("C:\\Windows")),
-        );
-        path.push("System32");
-        path.push("wsl.exe");
-        path.is_file()
-    })
+    static AVAILABLE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(added::linux);
+    *AVAILABLE
 }
 
 /// The name Explorer shows for a folder, which a sync provider can register as something
@@ -1237,47 +1215,6 @@ pub(crate) fn shell_name(path: &Path) -> Option<String> {
         .filter(|name| !name.is_empty());
     unsafe { CoTaskMemFree(Some(text.0.cast())) };
     name
-}
-
-/// The synced OneDrive roots, which Explorer lists at the head of its tree section. A sync
-/// root is named "OneDrive" or "OneDrive - <organisation>" and sits at a drive root, not in
-/// the profile.
-fn one_drive_roots() -> Vec<PathBuf> {
-    if crate::shell::capture::made_up() {
-        return Vec::new();
-    }
-    let mut roots = Vec::new();
-    let drives = unsafe { GetLogicalDrives() };
-    for index in 0..26 {
-        if drives & (1 << index) == 0 {
-            continue;
-        }
-        let letter = char::from(b'A' + index);
-        let Ok(entries) = fs::read_dir(format!("{letter}:\\")) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let is_root = path.file_name().is_some_and(|name| {
-                let name = name.to_string_lossy();
-                name == "OneDrive" || name.starts_with("OneDrive - ")
-            });
-            if is_root && path.is_dir() {
-                roots.push(path);
-            }
-        }
-    }
-    // Windows also registers roots inside the user profile and on custom paths.
-    for name in ["OneDriveConsumer", "OneDriveCommercial", "OneDrive"] {
-        if let Some(value) = std::env::var_os(name) {
-            let path = PathBuf::from(value);
-            if path.is_absolute() && path.is_dir() && !roots.iter().any(|p| p == &path) {
-                roots.push(path);
-            }
-        }
-    }
-    roots.sort_by(|left, right| left.file_name().cmp(&right.file_name()));
-    roots
 }
 
 // The projected wrapper discards the out pointer on error. The Shell contract requires

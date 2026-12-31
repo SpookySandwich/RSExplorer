@@ -63,7 +63,8 @@ impl NewType {
     }
 }
 
-pub(super) fn value(key: &RegKey, name: &str) -> Option<String> {
+/// A text in the registry, with what it refers to put in.
+pub(crate) fn value(key: &RegKey, name: &str) -> Option<String> {
     let raw = key.get_raw_value(name).ok()?;
     let mut text = String::from_reg_value(&raw)
         .ok()
