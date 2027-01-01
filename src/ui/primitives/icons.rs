@@ -88,7 +88,7 @@ windows_icons! {
         SetWallpaper => "windows.setdesktopwallpaper.svg",
         RotateLeft => "windows.rotate270.svg",
         RotateRight => "windows.rotate90.svg",
-        Favorite => "windows.pintohomefile.svg",
+        Favorite => "windows.quickaccess.svg",
         SendToPhone => "windows.sendtomyphone.svg",
         Undo => "windows.undo.svg",
         Redo => "windows.redo.svg",
