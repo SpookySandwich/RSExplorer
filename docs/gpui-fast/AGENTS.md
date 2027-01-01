@@ -1,6 +1,6 @@
 # gpui-fast for agents
 
-Read [CLAUDE.md](CLAUDE.md) and [docs/upstream-sync.md](docs/upstream-sync.md)
+Read [CLAUDE.md](CLAUDE.md) and [docs/upstream-sync.md](upstream-sync.md)
 before changing anything. In short:
 
 - **Everything gpui-fast changes relative to the baseline GPUI** (the import

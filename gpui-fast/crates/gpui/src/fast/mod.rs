@@ -6,7 +6,7 @@
 //! this module: a field holding this module's state, a line forwarding a method
 //! to it, a hook at the point something happens. The logic itself — data
 //! structures, algorithms, bookkeeping, tests — is written here, one file per
-//! topic. See `docs/upstream-sync.md` for the rules and how they are checked.
+//! topic. See `docs/gpui-fast/upstream-sync.md` for the rules and how they are checked.
 //!
 //! Nothing here is glob-imported or glob-re-exported. Code, upstream's or
 //! ours, names what it uses by its place in this module —

@@ -103,7 +103,7 @@ only hold the hooks that call into it.
    `compat/` (the `gpui-pre-*` stand-ins GPUI Kit applications patch in).
    Documentation goes in `docs/`.
 
-Which directories are upstream's is recorded in [`UPSTREAM`](../UPSTREAM) at
+Which directories are upstream's is recorded in [`UPSTREAM`](../../gpui-fast/UPSTREAM) at
 the repository root: every directory in `crates/` except `gpui_perf`, and
 `tooling/perf`.
 

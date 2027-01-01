@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replays zed's commits to the upstream directories onto a vendor branch.
 
-The first step of a sync (docs/upstream-sync.md, "Syncing with upstream"):
+The first step of a sync (docs/gpui-fast/upstream-sync.md, "Syncing with upstream"):
 starting at the `import_commit` recorded in `UPSTREAM`, every commit of zed
 between `zed_commit` and the new commit that touches a directory listed under
 `tracked` is applied again, limited to those directories, keeping its author,

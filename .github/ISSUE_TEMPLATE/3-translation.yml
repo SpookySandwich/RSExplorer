@@ -26,4 +26,4 @@ body:
       required: true
   - type: markdown
     attributes:
-      value: You can also change it yourself. [CONTRIBUTING.md](https://github.com/SpookySandwich/RSExplorer/blob/main/CONTRIBUTING.md#translations) says how.
+      value: You can also change it yourself. [CONTRIBUTING.md](https://github.com/SpookySandwich/RSExplorer/blob/main/docs/CONTRIBUTING.md#translations) says how.

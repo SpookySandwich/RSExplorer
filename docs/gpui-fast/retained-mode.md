@@ -222,7 +222,7 @@ cargo run -p gpui_perf --release -- --headless --verify
 
 ## How it is measured
 
-Measure release builds only. [`CONTRIBUTING.md`](../CONTRIBUTING.md#measuring)
+Measure release builds only. [`CONTRIBUTING.md`](contributing.md#measuring)
 has the full usage.
 
 `cargo run -p gpui_perf --release` opens the showcase: a component gallery

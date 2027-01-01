@@ -8,9 +8,9 @@
 
 It looks and works like the one you know, except it's more responsive, searches faster, and uses less memory.
 
-[![CI](https://github.com/SpookySandwich/RSExplorer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SpookySandwich/RSExplorer/actions/workflows/ci.yml) [![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-0067c0?style=flat&labelColor=30363d)](https://github.com/SpookySandwich/RSExplorer/releases) [![License: GPL 3.0 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-0067c0?style=flat&labelColor=30363d)](LICENSE) [![Windows 11, x64](https://img.shields.io/badge/Windows_11-x64-0067c0?style=flat&labelColor=30363d)](#download)
+[![CI](https://github.com/SpookySandwich/RSExplorer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SpookySandwich/RSExplorer/actions/workflows/ci.yml) [![Version](https://img.shields.io/github/v/release/SpookySandwich/RSExplorer?style=flat&label=version&color=0067c0&labelColor=30363d)](https://github.com/SpookySandwich/RSExplorer/releases) [![License: GPL 3.0 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-0067c0?style=flat&labelColor=30363d)](LICENSE) [![Windows 11, x64](https://img.shields.io/badge/Windows_11-x64-0067c0?style=flat&labelColor=30363d)](#download)
 
-[Why](#why-rewrite-it) · [Download](#download) · [Set as default](#make-rsexplorer-your-default-file-manager) · [Features](#features) · [How it compares](#how-it-compares) · [Build](#build) · [简体中文](README.zh-CN.md)
+[Why](#why-rewrite-it) · [Download](#download) · [Set as default](#make-rsexplorer-your-default-file-manager) · [Features](#features) · [How it compares](#how-it-compares) · [Build](#build) · [简体中文](docs/README.zh-CN.md)
 
 <p>
 <picture>
@@ -23,7 +23,7 @@ It looks and works like the one you know, except it's more responsive, searches 
 
 ## Why rewrite it?
 
-RSExplorer is a Rust rewrite of Windows File Explorer. It opens sooner, takes less memory, and finds a file anywhere on a drive in about half a second. The goal is to match the original UI and UX in every detail.
+RSExplorer is a Rust rewrite of Windows File Explorer. It opens sooner, takes less memory, and with Fast search finds a file anywhere on a drive in about half a second. The goal is to match the original UI and UX in every detail.
 
 <p>
 <picture>
@@ -32,7 +32,7 @@ RSExplorer is a Rust rewrite of Windows File Explorer. It opens sooner, takes le
 </picture>
 </p>
 
-<sub>Medians on one Windows 11 laptop, taking turns with File Explorer. Windows had no index of the drive that was searched, as is usual outside your user folders. Memory grows with use, and the search index adds about 30 MB for each million files. <a href="tools/perf/README.md#december-24-measurements">How this was measured</a></sub>
+<sub>Medians on one Windows 11 laptop, taking turns with File Explorer. Windows had no index of the drive that was searched, as is usual outside your user folders. Memory grows with use, and the search index adds about 30 MB for each million files.</sub>
 
 ## Which one is the original File Explorer?
 
@@ -86,7 +86,7 @@ RSExplorer is a Rust rewrite of Windows File Explorer. It opens sooner, takes le
 <tr>
 <td valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.webp"><img src="docs/images/search-light.webp" alt="Search results with the matching words highlighted"></picture>
-<p><b>Search</b><br>Any name on your drives in about half a second. Properties and contents too, with the search syntax Windows uses.</p>
+<p><b>Search</b><br>With Fast search, any name on your drives in about half a second. Properties and contents too, with the search syntax Windows uses.</p>
 </td>
 <td valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-dark.webp"><img src="docs/images/menu-light.webp" alt="The right-click menu of a photo"></picture>
@@ -116,8 +116,6 @@ The files in all these pictures are made up.
 - **Places:** Home, This PC, Network, Libraries, Linux, the Recycle Bin and archives. You can change ZIP files from inside, but not other archives.
 - **Previews in a process of their own:** the preview handlers of Windows and your apps run apart from RSExplorer, usually with fewer rights.
 
-[Features and limitations](FEATURES.md) has the details.
-
 </details>
 
 ## How it compares
@@ -127,7 +125,7 @@ The files in all these pictures are made up.
 | Layout, words and shortcuts | The ones you know | The same, checked picture by picture |
 | Pins, folder options, recent addresses | Shared with RSExplorer | Shared with File Explorer |
 | Source code | Closed | Open, one Rust project down to the buttons |
-| Search by name | Uses the Windows index where there is one, else looks through the folders | Has its own index of the names on your PC's NTFS drives |
+| Search by name | Uses the Windows index where there is one, else looks through the folders | With Fast search on, its own index of the names on your PC's NTFS drives. Otherwise looks through the folders |
 | Right-click commands of apps | All | Nearly all. A few apps add theirs only to File Explorer |
 | Control Panel | Opens inside the window | Opens in Windows' own window |
 | Pin to taskbar | Yes | No |
@@ -141,7 +139,7 @@ RSExplorer is a preview. Everyday file work is in place, but some Windows integr
 | :-- | :-- | :-- |
 | Windows 11, x64 | [RSExplorer-setup.exe](https://github.com/SpookySandwich/RSExplorer/releases/latest/download/RSExplorer-setup.exe) | [RSExplorer-portable.zip](https://github.com/SpookySandwich/RSExplorer/releases/latest/download/RSExplorer-portable.zip) |
 
-Windows may warn you because the app isn't signed. See [Install and uninstall](docs/install.md).
+The installer can keep RSExplorer up to date if you turn on **Automatic updates**. Windows may warn you because the app doesn't have a Windows code signature. To install silently or remove the portable version, see the [installation notes](docs/install.md).
 
 ## Make RSExplorer your default file manager
 
@@ -149,11 +147,11 @@ Windows may warn you because the app isn't signed. See [Install and uninstall](d
 
 ## The search service
 
-Searching by name is this fast because a small Windows service keeps the file names of your NTFS drives in memory. It never opens your files and sends nothing over a network. Windows asks you once to approve it. Without it, everything still works. Searches just take longer.
+**Fast search** keeps the file names of your NTFS drives in memory, through a small Windows service that an administrator approves once. It never opens your files and sends nothing over a network. It is off by default, and without it searches just take longer. On a shared PC, other programs in an account that turned it on could learn the names of everyone's files.
 
 ## Languages
 
-RSExplorer follows the Windows display language. The labels it shares with File Explorer are read from Windows to avoid repetitive translation work. Only a few words are translated manually. [Fix or add a translation](CONTRIBUTING.md#translations)
+RSExplorer follows the Windows display language. The labels it shares with File Explorer are read from Windows to avoid repetitive translation work. Only a few words are translated manually. [Fix or add a translation](docs/CONTRIBUTING.md#translations)
 
 ## Build
 
@@ -164,9 +162,9 @@ cargo build --locked --release
 .\target\release\rsexplorer.exe
 ```
 
-This build has no search service beside it, so its searches read the folders. An ordinary build also contains the name of your user folder. To give the program to others, build it as described in [packaging](tools/package/README.md).
+This build has no search service beside it, so its searches read the folders. An ordinary build also contains the name of your user folder. To give the program to others, build it with `tools/package/Build-Release.ps1`.
 
-[Contributing](CONTRIBUTING.md) has the tests and how to report a difference from File Explorer. For a security problem, see [Security](SECURITY.md).
+To help, see [Contributing](docs/CONTRIBUTING.md).
 
 ## Credits and license
 
@@ -176,5 +174,3 @@ RSExplorer's own code is under the [GPL 3.0 or later](LICENSE).
 - The search service is derived from the index of [glint](https://github.com/shadijhade/glint) by Shadi Sadi, under its [MIT license](rsexplorer-index/LICENSE-glint.txt).
 - The other libraries keep their own licenses. Both downloads include them all.
 - The setup is made with [Inno Setup](https://jrsoftware.org/inno-setup) by Jordan Russell and Martijn Laan.
-
-RSExplorer is an independent project, not made or endorsed by Microsoft. Windows and File Explorer are named only to say what it works with.

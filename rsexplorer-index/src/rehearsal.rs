@@ -61,7 +61,7 @@ impl Drop for Rehearsal {
 }
 
 /// Whether the change journal no longer says what became of the file at `path`, whose folder tells the size `listed`, and
-/// the file itself has another. An index that was made since can't know that the folder is wrong (README.md, Limits).
+/// the file itself has another. An index that was made since can't know that the folder is wrong.
 /// Asking corrects the folder.
 ///
 /// # Errors

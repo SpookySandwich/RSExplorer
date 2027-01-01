@@ -1,4 +1,4 @@
-//! What the fuzz targets in `fuzz/` run (README.md says how). Each entry takes any bytes at all, as a damaged or
+//! What the fuzz targets in `fuzz/` run. Each entry takes any bytes at all, as a damaged or
 //! hostile volume, file or client could hold them, and must come back: a panic, a wait without end or memory without
 //! bound is a bug in what it calls.
 //!

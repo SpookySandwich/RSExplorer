@@ -6,7 +6,7 @@ body:
     id: what
     attributes:
       label: What happens?
-      description: What you did, what you expected, and what happened instead. A picture helps. Check it for private file names first.
+      description: What you did, what you expected, and what happened instead. A picture helps, and so do the last lines of %LOCALAPPDATA%\RSExplorer\rsexplorer.log. Check both for anything private first.
     validations:
       required: true
   - type: textarea
@@ -42,5 +42,5 @@ body:
       label: Your setup
       options:
         - label: RSExplorer is my default file manager.
-        - label: I approved the search service.
+        - label: Fast search is on.
         - label: File Explorer does the same thing in this folder.

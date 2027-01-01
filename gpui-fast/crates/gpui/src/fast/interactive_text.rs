@@ -26,7 +26,7 @@
 //! the pointer as `TextLayout::index_for_position` does: from line to line
 //! there, from row to row in `WrappedLineLayout::_index_for_position`, and
 //! along a row in `LineLayout::index_for_x`. The stretches follow those steps;
-//! when upstream changes them, they are ported here (`docs/upstream-sync.md`).
+//! when upstream changes them, they are ported here (`docs/gpui-fast/upstream-sync.md`).
 //!
 //! Where one line ends and the next begins, `index_for_position` takes the y
 //! for the line above, below its last row, and finds no index there, so

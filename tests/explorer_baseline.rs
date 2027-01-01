@@ -1,7 +1,7 @@
 //! Render acceptance tests against a captured Windows Explorer baseline.
 //! Run from the repository root with
 //! cargo test --release --test explorer_baseline -- --ignored --nocapture --test-threads=1
-//! For local folders only, append --skip cloud. See tools/compare/README.md.
+//! For local folders only, append --skip cloud.
 //! Both the fixture and the reference PNGs are local. The test runs RSExplorer on
 //! a non-input desktop and never sends keys or changes settings in Explorer.
 

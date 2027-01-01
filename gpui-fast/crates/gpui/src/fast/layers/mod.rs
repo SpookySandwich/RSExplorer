@@ -1,9 +1,9 @@
 //! Scroll layers: a scroll container's content painted once into cached
 //! tiles and composited at the scroll offset on frames where only the
-//! offset changed. See docs/superpowers/specs/2026-09-30-scroll-layers-design.md.
+//! offset changed. See docs/gpui-fast/superpowers/specs/2026-09-30-scroll-layers-design.md.
 //!
 //! `scene` is the contract with renderers; each other module belongs to one
-//! work stream of the plan (docs/superpowers/plans/2026-09-30-scroll-layers.md).
+//! work stream of the plan (docs/gpui-fast/superpowers/plans/2026-09-30-scroll-layers.md).
 
 pub(crate) mod background;
 pub(crate) mod hover_freeze;

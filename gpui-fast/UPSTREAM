@@ -1,5 +1,5 @@
 # Where gpui-fast's upstream code comes from. Read by script/check-upstream;
-# see docs/upstream-sync.md.
+# see docs/gpui-fast/upstream-sync.md.
 
 # The repository and commit the upstream directories below were imported from.
 zed_repository = "https://github.com/zed-industries/zed"

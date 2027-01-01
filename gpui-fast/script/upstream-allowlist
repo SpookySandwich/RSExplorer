@@ -1,4 +1,4 @@
-# Justified exceptions to script/check-upstream's rules; see docs/upstream-sync.md.
+# Justified exceptions to script/check-upstream's rules; see docs/gpui-fast/upstream-sync.md.
 #
 # Each line: <path or glob> [hunk=N] [added=N] [removed=N] [any] # <reason>
 #   hunk=N     raises the most lines one hunk may add for matching files

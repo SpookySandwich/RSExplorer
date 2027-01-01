@@ -4,12 +4,12 @@ Issues are not open for now. Pull requests are welcome for fixes and
 improvements to Retained Mode, and for needs that are clearly reasonable and
 pressing and keep gpui-fast in step with GPUI upstream. Anything else belongs
 in [GPUI upstream](https://github.com/zed-industries/zed); see the
-[README](README.md#contributing).
+[README](overview.md#contributing).
 
 ## Staying in step with upstream
 
 gpui-fast tracks Zed's `crates/gpui` and the Zed crates it depends on. The
-upstream commit it is based on is recorded in [`UPSTREAM`](UPSTREAM); the
+upstream commit it is based on is recorded in [`UPSTREAM`](../../gpui-fast/UPSTREAM); the
 source layout and crate paths are upstream's, so any file compares path for
 path with a Zed checkout.
 
@@ -36,7 +36,7 @@ upstream's files:
   script/check-upstream --zed ~/github/zed   # against a Zed checkout
   ```
 
-[`docs/upstream-sync.md`](docs/upstream-sync.md) has the rules in full and the
+[`docs/upstream-sync.md`](upstream-sync.md) has the rules in full and the
 procedure for taking a new upstream commit.
 
 ## Building and testing
@@ -138,7 +138,7 @@ GPUI_VIEW_RETENTION=0 cargo run -p gpui_perf --example views_frames --release --
 cargo test -p gpui --lib --release retained_bench -- --ignored --nocapture
 ```
 
-[`docs/retained-mode.md`](docs/retained-mode.md) describes how retained mode
+[`docs/retained-mode.md`](retained-mode.md) describes how retained mode
 works, and how it is verified and measured.
 
 A retained frame has to be the frame that drawing from scratch would have

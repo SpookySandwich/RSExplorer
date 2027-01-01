@@ -704,7 +704,7 @@ changes without a notification is outside what any such test can see (see
 
 ## Results
 
-From [`README.md`](../README.md), main-thread CPU per frame, release builds
+From [`README.md`](overview.md), main-thread CPU per frame, release builds
 on Linux.
 
 Headless, 60 panel views of 64 labels each (`retained_bench`):

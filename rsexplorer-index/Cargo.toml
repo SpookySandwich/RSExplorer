@@ -1,4 +1,4 @@
-# Filename search for whole NTFS drives, cut down from glint's index (README.md says what came from where).
+# Filename search for whole NTFS drives, cut down from glint's index.
 [package]
 name = "rsexplorer-index"
 version = "0.2.2"

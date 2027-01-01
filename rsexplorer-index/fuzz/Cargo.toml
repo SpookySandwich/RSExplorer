@@ -1,4 +1,4 @@
-# The fuzz targets for what the service reads: README.md in the folder above says how to run them. A crate of its own,
+# The fuzz targets for what the service reads: docs/AGENTS.md says how to run them. A crate of its own,
 # because libFuzzer needs a nightly compiler: our build, tests and lock file know nothing of it.
 [package]
 name = "rsexplorer-index-fuzz"

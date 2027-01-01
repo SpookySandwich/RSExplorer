@@ -29,11 +29,11 @@ cargo run -p gpui_perf --release -- --auto
 cargo run -p gpui_perf --release --no-default-features --features upstream -- --auto
 ```
 
-In GPUI Kit's own story gallery (`gpui-pre` 0.3.9 against GPUI Fast 0.1.7, 60 Hz), scrolling used less CPU on 75 of 76 stories, 37% less on average; see [Story scroll CPU against gpui-pre](docs/story-scroll-cpu.md).
+In GPUI Kit's own story gallery (`gpui-pre` 0.3.9 against GPUI Fast 0.1.7, 60 Hz), scrolling used less CPU on 75 of 76 stories, 37% less on average; see [Story scroll CPU against gpui-pre](story-scroll-cpu.md).
 
 ## Retained Mode
 
-GPUI Fast tracks rendering dependencies and rebuilds only what changed: a window of 60 panel views that stays still costs 0.19 ms a frame instead of 3.31 ms with retention turned off. See [Retained Mode](docs/retained-mode.md) and [Scroll layers](docs/scroll-layers.md) for measurements and implementation details.
+GPUI Fast tracks rendering dependencies and rebuilds only what changed: a window of 60 panel views that stays still costs 0.19 ms a frame instead of 3.31 ms with retention turned off. See [Retained Mode](retained-mode.md) and [Scroll layers](scroll-layers.md) for measurements and implementation details.
 
 ## Window composition
 
@@ -63,16 +63,16 @@ gpui = { package = "gpui-fast", version = "0.1.0" }
 gpui_platform = { package = "gpui-fast-platform", version = "0.1.0", features = ["wayland", "x11"] }
 ```
 
-The platform features above select Linux backends; omit them on macOS and Windows. GPUI Kit applications should follow the [compatibility setup](compat/README.md) to use the same GPUI core.
+The platform features above select Linux backends; omit them on macOS and Windows. GPUI Kit applications should follow the [compatibility setup](compatibility.md) to use the same GPUI core.
 
-Changes to render state outside tracked entities, globals and list/scroll state need `cx.notify()`. See [Retained Mode](docs/retained-mode.md#what-an-application-needs-to-know) for details.
+Changes to render state outside tracked entities, globals and list/scroll state need `cx.notify()`. See [Retained Mode](retained-mode.md#what-an-application-needs-to-know) for details.
 
 ## Following upstream
 
-v0.1.0 includes Zed's GPUI through [`a1b71072e5`](https://github.com/zed-industries/zed/commit/a1b71072e5b43faef437b471e988fbb5f972c99c). [UPSTREAM](UPSTREAM) records the revision for the current checkout.
+v0.1.0 includes Zed's GPUI through [`a1b71072e5`](https://github.com/zed-industries/zed/commit/a1b71072e5b43faef437b471e988fbb5f972c99c). [UPSTREAM](../../gpui-fast/UPSTREAM) records the revision for the current checkout.
 
-GPUI Fast keeps its implementation in `fast/` modules with small hooks into upstream code, making future syncs easier. See [Architecture](docs/architecture.md) and [Contributing](CONTRIBUTING.md) for design, building and testing.
+GPUI Fast keeps its implementation in `fast/` modules with small hooks into upstream code, making future syncs easier. See [Architecture](architecture.md) and [Contributing](contributing.md) for design, building and testing.
 
 ## License
 
-Apache-2.0 — copyright Zed Industries, Inc. This is a modified fork; see [LICENSE-APACHE](LICENSE-APACHE).
+Apache-2.0 — copyright Zed Industries, Inc. This is a modified fork; see [LICENSE-APACHE](../../gpui-fast/LICENSE-APACHE).

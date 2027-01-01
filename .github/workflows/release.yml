@@ -21,9 +21,9 @@ jobs:
     permissions:
       contents: read
     outputs:
-      version: ${{ steps.notes.outputs.version }}
-      service: ${{ steps.notes.outputs.service }}
-      key: ${{ steps.notes.outputs.key }}
+      version: ${{ steps.versions.outputs.version }}
+      service: ${{ steps.versions.outputs.service }}
+      key: ${{ steps.versions.outputs.key }}
     defaults:
       run:
         shell: pwsh
@@ -34,14 +34,14 @@ jobs:
       - name: Install the Rust version of rust-toolchain.toml
         run: rustup toolchain install --no-self-update
       # No cache here: what is given to others is built from the sources alone.
-      - name: Take the notes from the changelog
-        id: notes
+      - name: Read the versions
+        id: versions
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           New-Item -ItemType Directory target/release-files -Force | Out-Null
-          ./tools/package/Get-ReleaseNotes.ps1 -Tag $env:TAG | Set-Content target/release-files/notes.md
           $version = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
+          if ($env:TAG -and $env:TAG -cne "v$version") { throw "The tag is $env:TAG, but Cargo.toml has version $version." }
           $service = [regex]::Match((Get-Content rsexplorer-index/Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
           $key = [regex]::Match((Get-Content src/update.rs -Raw), '(?m)^const KEY: &str = "([^"]+)"').Groups[1].Value
           "version=$version", "service=$service", "key=$key" >> $env:GITHUB_OUTPUT
@@ -145,6 +145,9 @@ jobs:
             if [ "$draft" != true ]; then echo "$TAG is published already. Raise the version in Cargo.toml." >&2; exit 1; fi
             earlier+=("$id")
           done <<< "$releases"
+          # What was already written into the earlier draft is kept.
+          : > notes.md
+          if [ ${#earlier[@]} -gt 0 ]; then gh api "repos/$GH_REPO/releases/${earlier[0]}" --jq '.body // ""' > notes.md; fi
           # GitHub refuses this if main was pushed anew since this run began, and the earlier draft stays then.
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "RSExplorer ${TAG#v}" --notes-file notes.md \
             RSExplorer-setup.exe RSExplorer-setup.exe.minisig RSExplorer-portable.zip SHA256SUMS.txt

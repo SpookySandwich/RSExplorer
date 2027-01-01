@@ -5,8 +5,7 @@
 //! The program takes this crate without its `service` feature and gets the client alone: [`Index`], [`install`] and
 //! [`uninstall`].
 //!
-//! Cut down from glint's index, Copyright (c) 2025-2026 Shadi Sadi, MIT (`LICENSE-glint.txt`). README.md says what was
-//! kept, what was left out and what was changed.
+//! Cut down from glint's index, Copyright (c) 2025-2026 Shadi Sadi, MIT (`LICENSE-glint.txt`).
 //!
 //! Modules that parse data from a drive or a saved index deny `clippy::indexing_slicing` and read with `get` and the
 //! helpers in `le`. Unsafe code is limited to `win` and its modules, and to the pipe, the installer and the service's

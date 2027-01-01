@@ -3,7 +3,7 @@
 
 Compares every file in the upstream directories listed in `UPSTREAM` with
 upstream's version of it and fails when a change is more than a hook. The
-rules and the reasons for them are in docs/upstream-sync.md.
+rules and the reasons for them are in docs/gpui-fast/upstream-sync.md.
 
 By default upstream's version is read from our own history, at the
 `import_commit` recorded in `UPSTREAM`. With `--zed <checkout>` it is read
@@ -454,7 +454,7 @@ def main():
         if not allowance.used:
             print(f"note: allow-list entry `{allowance.pattern}` matches no changed file")
     if violations and not args.report:
-        print("See docs/upstream-sync.md for how to move the change into a `fast/` module.")
+        print("See docs/gpui-fast/upstream-sync.md for how to move the change into a `fast/` module.")
         return 1
     return 0
 

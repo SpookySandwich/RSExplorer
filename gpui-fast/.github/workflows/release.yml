@@ -12,7 +12,7 @@ on:
       - 'script/release-common.ts'
       - 'script/release.test.ts'
       - 'LICENSE'
-      - 'docs/releasing.md'
+      - 'docs/gpui-fast/releasing.md'
   workflow_dispatch:
     inputs:
       tag:

@@ -88,8 +88,6 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build as for a release
         run: ./tools/package/Build-Release.ps1
-      - name: Check that the changelog has this version
-        run: ./tools/package/Get-ReleaseNotes.ps1
       - name: Make the portable ZIP
         run: ./tools/package/New-RSExplorerPackage.ps1
       - name: Check the ZIP
