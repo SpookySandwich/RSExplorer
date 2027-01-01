@@ -560,6 +560,13 @@ impl Workspace {
         }
     }
 
+    /// The next start shows these tabs again, also those of a window that was opened for one folder.
+    pub(crate) fn keep_tabs(&self) {
+        if let Some((paths, active)) = session_tabs(&self.tabs, self.active) {
+            prefs::save_tabs(paths, active);
+        }
+    }
+
     /// Where the trail of a tab begins.
     fn root(&self, index: usize, cx: &App) -> Option<Root> {
         match &self.tabs[index] {

@@ -70,8 +70,16 @@ fn setup(first: &str, rest: &[OsString]) -> Option<Step> {
         _ => None,
     };
     match (first, rest) {
-        ("--close", [folder]) if Path::new(folder).is_absolute() => {
-            Some(Step::Close(folder.into()))
+        ("--close", [folder, rest @ ..]) if Path::new(folder).is_absolute() => {
+            let idle = match rest {
+                [] => false,
+                [idle] if idle == "--idle" => true,
+                _ => return None,
+            };
+            Some(Step::Close {
+                folder: folder.into(),
+                idle,
+            })
         }
         ("--update-service", rest) => window(rest).map(Step::UpdateService),
         ("--uninstall", [quiet, rest @ ..]) if quiet == "--quiet" => {
@@ -287,10 +295,13 @@ mod tests {
     #[test]
     fn setup_gets_what_it_asks_for_or_nothing() {
         let folder = r"C:\Program files\RSExplorer";
-        assert_eq!(
-            launch(&["--close", folder]),
-            Action::Setup(Step::Close(folder.into()))
-        );
+        for (args, idle) in [
+            (&["--close", folder][..], false),
+            (&["--close", folder, "--idle"], true),
+        ] {
+            let folder = folder.into();
+            assert_eq!(launch(args), Action::Setup(Step::Close { folder, idle }));
+        }
         assert_eq!(
             launch(&["--update-service", "66052"]),
             Action::Setup(Step::UpdateService(Some(66052)))

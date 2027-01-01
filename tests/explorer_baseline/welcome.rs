@@ -54,6 +54,54 @@ fn fast_search_is_a_button_until_it_is_approved_and_a_switch_from_then_on() {
     assert_eq!(captions.trim(), "assets - RSExplorer");
 }
 
+#[cfg(feature = "comparison")]
+#[test]
+#[ignore = "requires the comparison build and a private Windows desktop"]
+fn automatic_updates_start_off_and_are_remembered() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let dir = capture_configured(
+        "setup-automatic-updates",
+        concat!(
+            "active;mods,plain;dpi,100;client,900,760;wait,800;still;",
+            "key,tab;key,tab;key,tab;enter;wait,670;still;escape;wait,870;caption"
+        ),
+        || root.clone(),
+        "client",
+        |dir, command| {
+            first_launch(dir, command, &format!("version=1\n{}\n", tab(&root)));
+            command.env("RSEXPLORER_COMPARE_INDEX", "private-welcome-index");
+            // Nobody answers there.
+            command.env("RSEXPLORER_COMPARE_RELEASES", "http://127.0.0.1:9");
+        },
+    );
+    let saved = fs::read_to_string(dir.join("profile/RSExplorer/preferences.txt")).unwrap();
+    assert!(saved.lines().any(|line| line == "automatic_updates=true"));
+}
+
+#[cfg(feature = "comparison")]
+#[test]
+#[ignore = "requires the comparison build and a private Windows desktop"]
+fn a_check_for_updates_that_fails_says_so_in_settings() {
+    let dir = capture_configured(
+        "settings-updates",
+        concat!(
+            "active;mods,plain;dpi,100;client,1100,1000;wait,1200;still;",
+            "click,937,608;move,10,700;wait,6000;still"
+        ),
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+        "client",
+        |dir, command| {
+            let settings = tab(Path::new("::rsexplorer-settings"));
+            let initial = format!("version=1\nwelcome_complete=true\n{settings}\n");
+            first_launch(dir, command, &initial);
+            command.env("RSEXPLORER_COMPARE_INDEX", "private-welcome-index");
+            command.env("RSEXPLORER_COMPARE_RELEASES", "http://127.0.0.1:9");
+        },
+    );
+    let [before, after] = [0, 1].map(|frame| screenshot(&dir, frame));
+    assert!(delta(&before, (50, 846), &after, (50, 846), (1000, 60)) > 300);
+}
+
 fn tab(path: &Path) -> String {
     let encoded: String = path
         .as_os_str()

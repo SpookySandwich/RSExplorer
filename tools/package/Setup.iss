@@ -236,14 +236,27 @@ begin
   Log(Format('%s %s: %d', [Tool, Parameters, Result]));
 end;
 
-// Closes RSExplorer. False if it is still busy and the user, or a silent setup after half a minute, gives up on it.
+function SwitchGiven(Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    Result := Result or SameText(ParamStr(I), Name);
+end;
+
+// Closes RSExplorer. If it runs this setup by itself, no window is closed for that. False if it is still busy and the
+// user, or a silent setup after half a minute, gives up on it.
 function CloseProgram(Tool: String; Silent: Boolean): Boolean;
 var
   Answer, Tries: Integer;
+  Idle: String;
 begin
+  if SwitchGiven('/IDLE') then
+    Idle := ' --idle';
   Tries := 0;
   repeat
-    Answer := Step(Tool, '--close "' + ExpandConstant('{app}') + '"');
+    Answer := Step(Tool, '--close "' + ExpandConstant('{app}') + '"' + Idle);
     Found := Found or (Answer and (Ran or HadWindows));
     Result := (Answer and StillBusy) = 0;
     Tries := Tries + 1;
@@ -361,15 +374,6 @@ begin
         StartAgain('');
     end;
   end;
-end;
-
-function SwitchGiven(Name: String): Boolean;
-var
-  I: Integer;
-begin
-  Result := False;
-  for I := 1 to ParamCount do
-    Result := Result or SameText(ParamStr(I), Name);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

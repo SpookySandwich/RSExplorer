@@ -119,6 +119,7 @@ pub(crate) fn init(cx: &mut App) {
         }
         if cx.windows().is_empty() {
             crate::launch::relay::finish_first(cx);
+            crate::update::windows_closed(cx);
             // Defer until the closing Window and its renderer are gone.
             cx.defer(|cx| {
                 if cx.windows().is_empty() {

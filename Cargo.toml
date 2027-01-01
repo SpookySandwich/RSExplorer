@@ -18,6 +18,7 @@ futures-channel = "0.3"
 gpui = { git = "https://github.com/longbridge/gpui-fast", rev = "e9b0cf9aca0fd72b692396196a355caf96bc7bce", default-features = false, features = ["windows-manifest"] }
 gpui_windows = { git = "https://github.com/longbridge/gpui-fast", rev = "e9b0cf9aca0fd72b692396196a355caf96bc7bce", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
+minisign-verify = "0.3.2"
 percent-encoding = "2.3"
 raw-window-handle = "0.6"
 roxmltree = "0.21"
@@ -36,6 +37,7 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Gdi",
     "Win32_Graphics_Imaging",
     "Win32_NetworkManagement_WindowsFirewall",
+    "Win32_Networking_WinHttp",
     "Win32_Security",
     "Win32_Storage_CloudFilters",
     "Win32_Storage_FileSystem",

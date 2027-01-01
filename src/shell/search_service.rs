@@ -1,7 +1,7 @@
 //! Fast search is optional. Windows asks an administrator once, to install its service. From then on
 //! the account has a switch for it, which the service keeps, shared by every window and process.
 use super::{Apartment, capture};
-use rsexplorer_index::Index;
+use rsexplorer_index::{Index, VERSION, older};
 use std::{io, path::PathBuf};
 use windows::Win32::Foundation::ERROR_CANCELLED;
 
@@ -36,7 +36,9 @@ pub(crate) fn state() -> io::Result<Option<bool>> {
         return Ok(*state);
     }
     let service = rsexplorer_index::registration()?;
-    Ok(service.filter(|now| !now.outdated).map(|now| now.on))
+    Ok(service
+        .filter(|now| !older(&now.version, VERSION))
+        .map(|now| now.on))
 }
 
 pub(crate) fn enabled() -> bool {
@@ -75,10 +77,16 @@ pub(crate) fn approve(owner: Option<isize>) -> Result<(), String> {
 
 /// Setup brings the service of an account that uses it up to date with the program.
 pub(crate) fn update(owner: Option<isize>) -> io::Result<()> {
-    if rsexplorer_index::registration()?.is_some_and(|now| now.outdated) {
+    if older_than(VERSION) {
         ask(rsexplorer_index::install, owner)?;
     }
     Ok(())
+}
+
+/// Whether this account uses a service that is older than `version`.
+pub(crate) fn older_than(version: &str) -> bool {
+    rsexplorer_index::registration()
+        .is_ok_and(|now| now.is_some_and(|now| older(&now.version, version)))
 }
 
 /// Turns the switch, for which Windows doesn't ask.

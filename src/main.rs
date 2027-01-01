@@ -103,6 +103,7 @@ mod tooltip;
 mod tree_view;
 #[path = "ui/primitives/typeahead.rs"]
 mod typeahead;
+mod update;
 mod view;
 #[path = "ui/controls/virtual_panel.rs"]
 mod virtual_panel;
@@ -186,6 +187,7 @@ fn main() -> std::io::Result<()> {
         // Other restored tabs still wait for the user to visit them.
         let preferences = prefs::load();
         prefs::init(&preferences);
+        let automatic_updates = preferences.automatic_updates;
         let preferences = activate.then_some(preferences);
         let opening = window.prepare(preferences.as_ref());
         let home = window.shows_home(preferences.as_ref());
@@ -195,6 +197,7 @@ fn main() -> std::io::Result<()> {
                 .expect("failed to open the RSExplorer window");
             if let Some(listener) = listener {
                 listener.run(cx);
+                update::start(automatic_updates, cx);
             }
         })?;
         if activate {

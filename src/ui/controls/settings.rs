@@ -139,7 +139,7 @@ struct Press {
 pub(crate) struct Card {
     id: &'static str,
     title: &'static str,
-    detail: Option<&'static str>,
+    detail: Option<SharedString>,
     mark: Option<Mark>,
     content: Option<Content>,
     press: Option<Press>,
@@ -159,8 +159,8 @@ impl Card {
         }
     }
 
-    pub(crate) fn detail(mut self, detail: &'static str) -> Self {
-        self.detail = Some(detail);
+    pub(crate) fn detail(mut self, detail: impl Into<SharedString>) -> Self {
+        self.detail = Some(detail.into());
         self
     }
 
@@ -493,7 +493,7 @@ impl<'a, E: Render + 'static> Page<'a, E> {
             .flex()
             .flex_col()
             .child(title)
-            .children(detail.map(|detail| {
+            .children(detail.clone().map(|detail| {
                 div()
                     .text_size(px(CAPTION.0))
                     .line_height(px(CAPTION.1))

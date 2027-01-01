@@ -283,12 +283,12 @@ impl Read for Patient<'_> {
 }
 
 /// How the service stands for an account that it was approved for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registration {
     /// Whether the account has the index switched on.
     pub on: bool,
-    /// Whether the service is older than this crate.
-    pub outdated: bool,
+    /// The version of the installed service, empty for the first ones.
+    pub version: String,
 }
 
 /// How the service stands for this account, even if it is temporarily stopped. `None` when it wasn't approved for it:
@@ -309,12 +309,13 @@ pub fn registration() -> io::Result<Option<Registration>> {
     }
     Ok(Some(Registration {
         on: !holds(&win::switched_off()?),
-        outdated: older(&win::installed_version()?, crate::VERSION),
+        version: win::installed_version()?,
     }))
 }
 
 /// Whether one version is older than another.
-fn older(version: &str, than: &str) -> bool {
+#[must_use]
+pub fn older(version: &str, than: &str) -> bool {
     let numbers = |text: &str| -> Vec<u32> { text.split('.').map(|part| part.parse().unwrap_or(0)).collect() };
     numbers(version) < numbers(than)
 }

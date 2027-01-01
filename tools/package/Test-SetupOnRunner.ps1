@@ -141,10 +141,10 @@ function Test-Installed([string] $Files) {
 # --- What is done
 
 $logs = 0
-function Invoke-Setup([string] $File, [switch] $Administrator, [int] $Seconds = 150) {
+function Invoke-Setup([string] $File, [switch] $Administrator, [int] $Seconds = 150, [string] $More) {
     $script:logs++
     $script:log = Join-Path $work "setup-$logs.log"
-    $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`""
+    $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`" $More"
     if ($Administrator) {
         $process = Start-Process -FilePath $File -ArgumentList $arguments -PassThru
         if (!$process.WaitForExit($Seconds * 1000)) { throw "$File still runs after $Seconds s." }
@@ -291,6 +291,8 @@ Part 'An update while RSExplorer is open' {
     [void][Person]::Start("`"$program`"")
     $window = Wait-For 'the window' { Get-Browser | Select-Object -First 1 }
     Start-Sleep 2
+    Check 'an automatic update gives up with exit code 7' (($code = Invoke-Setup $setup -More '/IDLE') -eq 7) $code
+    Check 'and leaves the window open' (Get-Browser | Where-Object Handle -eq $window.Handle)
     Check 'the exit code is 0' (($code = Invoke-Setup $setup) -eq 0) $code
     Get-Log
     Test-Installed $current
@@ -306,7 +308,7 @@ Part 'An update while RSExplorer only waits' {
     Start-Sleep 2
     $waiting = Get-Program
     Check 'it waits without a window' (@($waiting).Count -eq 1 -and !(Get-Browser)) @($waiting).Count
-    Check 'the exit code is 0' (($code = Invoke-Setup $setup) -eq 0) $code
+    Check 'the exit code is 0' (($code = Invoke-Setup $setup -More '/IDLE') -eq 0) $code
     Get-Log
     Start-Sleep 2
     $now = Get-Program

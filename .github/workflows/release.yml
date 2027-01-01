@@ -22,6 +22,8 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.notes.outputs.version }}
+      service: ${{ steps.notes.outputs.service }}
+      key: ${{ steps.notes.outputs.key }}
     defaults:
       run:
         shell: pwsh
@@ -40,7 +42,9 @@ jobs:
           New-Item -ItemType Directory target/release-files -Force | Out-Null
           ./tools/package/Get-ReleaseNotes.ps1 -Tag $env:TAG | Set-Content target/release-files/notes.md
           $version = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
-          "version=$version" >> $env:GITHUB_OUTPUT
+          $service = [regex]::Match((Get-Content rsexplorer-index/Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
+          $key = [regex]::Match((Get-Content src/update.rs -Raw), '(?m)^const KEY: &str = "([^"]+)"').Groups[1].Value
+          "version=$version", "service=$service", "key=$key" >> $env:GITHUB_OUTPUT
       - name: Build
         run: ./tools/package/Build-Release.ps1
       - name: Make the portable ZIP
@@ -117,6 +121,16 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-files
+      # RSExplorer installs nothing else by itself. The key that is built into it has to accept the signature.
+      - name: Sign the setup
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+          PUBLIC: ${{ needs.build.outputs.key }}
+          COMMENT: RSExplorer ${{ needs.build.outputs.version }}, search service ${{ needs.build.outputs.service }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq minisign
+          minisign -S -s <(printf '%s\n' "$UPDATE_KEY") -m RSExplorer-setup.exe -t "$COMMENT"
+          minisign -V -P "$PUBLIC" -m RSExplorer-setup.exe
       - name: Create it, in place of an earlier draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -133,5 +147,5 @@ jobs:
           done <<< "$releases"
           # GitHub refuses this if main was pushed anew since this run began, and the earlier draft stays then.
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "RSExplorer ${TAG#v}" --notes-file notes.md \
-            RSExplorer-setup.exe RSExplorer-portable.zip SHA256SUMS.txt
+            RSExplorer-setup.exe RSExplorer-setup.exe.minisig RSExplorer-portable.zip SHA256SUMS.txt
           for id in "${earlier[@]}"; do gh api --method DELETE "repos/$GH_REPO/releases/$id"; done

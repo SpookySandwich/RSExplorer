@@ -209,6 +209,7 @@ pub(crate) struct Preferences {
     pub(crate) show_hidden: bool,
     pub(crate) show_file_extensions: bool,
     welcome_complete: bool,
+    pub(crate) automatic_updates: bool,
     pub(crate) sort: SortSpec,
     pub(crate) folder_view: FolderView,
     pub(crate) window: Option<Placement>,
@@ -247,6 +248,7 @@ impl Default for Preferences {
             show_hidden: crate::listing::explorer_shows_hidden(),
             show_file_extensions: !crate::listing::explorer_flag("HideFileExt"),
             welcome_complete: false,
+            automatic_updates: false,
             sort: SortSpec::default(),
             folder_view: FolderView::default(),
             window: None,
@@ -279,6 +281,10 @@ pub(crate) fn save_show_hidden(show_hidden: bool) {
 
 pub(crate) fn save_show_file_extensions(show_file_extensions: bool) {
     enqueue(Change::ShowFileExtensions(show_file_extensions));
+}
+
+pub(crate) fn save_automatic_updates(automatic: bool) {
+    enqueue(Change::AutomaticUpdates(automatic));
 }
 
 pub(crate) fn save_window(place: Placement) {
@@ -319,6 +325,7 @@ enum Change {
     Tabs(Vec<PathBuf>, usize),
     ShowHidden(bool),
     ShowFileExtensions(bool),
+    AutomaticUpdates(bool),
     Window(Placement),
     WelcomeComplete,
     Folder(PathBuf, folders::View),
@@ -346,6 +353,7 @@ struct Updates {
     tabs: Option<(Vec<PathBuf>, usize)>,
     show_hidden: Option<bool>,
     show_file_extensions: Option<bool>,
+    automatic_updates: Option<bool>,
     window: Option<Placement>,
     welcome_complete: bool,
     folders: folders::Book,
@@ -423,6 +431,9 @@ fn start_writer(directory: PathBuf) -> io::Result<mpsc::Sender<Request>> {
                         Request::Save(Change::ShowFileExtensions(show_file_extensions)) => {
                             pending.show_file_extensions = Some(show_file_extensions);
                         }
+                        Request::Save(Change::AutomaticUpdates(automatic)) => {
+                            pending.automatic_updates = Some(automatic);
+                        }
                         Request::Save(Change::Window(place)) => pending.window = Some(place),
                         Request::Save(Change::WelcomeComplete) => pending.welcome_complete = true,
                         Request::Save(Change::Folder(path, view)) => {
@@ -489,6 +500,7 @@ fn write_updates(directory: &Path, updates: Updates) -> io::Result<()> {
         && updates.tabs.is_none()
         && updates.show_hidden.is_none()
         && updates.show_file_extensions.is_none()
+        && updates.automatic_updates.is_none()
         && updates.window.is_none()
         && !updates.welcome_complete
         && updates.folders.empty()
@@ -521,6 +533,9 @@ fn write_updates(directory: &Path, updates: Updates) -> io::Result<()> {
     }
     if let Some(show_file_extensions) = updates.show_file_extensions {
         updated.show_file_extensions = show_file_extensions;
+    }
+    if let Some(automatic) = updates.automatic_updates {
+        updated.automatic_updates = automatic;
     }
     if updates.window.is_some() {
         updated.window = updates.window;
@@ -580,6 +595,7 @@ fn decode(text: &str) -> io::Result<Preferences> {
             ("show_file_extensions", "true") => preferences.show_file_extensions = true,
             ("show_file_extensions", "false") => preferences.show_file_extensions = false,
             ("welcome_complete", "true") => preferences.welcome_complete = true,
+            ("automatic_updates", "true") => preferences.automatic_updates = true,
             ("sort_column", id) => {
                 if let Some(field) = SortColumn::parse(id) {
                     preferences.sort.column = field;
@@ -623,6 +639,7 @@ fn encode(preferences: &Preferences) -> String {
         preferences.sort.descending,
     );
     let _ = writeln!(data, "welcome_complete={}", preferences.welcome_complete);
+    let _ = writeln!(data, "automatic_updates={}", preferences.automatic_updates);
     if let Some(place) = &preferences.window {
         let _ = writeln!(data, "window={place}");
     }

@@ -7,10 +7,11 @@ use crate::{
     scroll_focus::ScrollFocus,
     settings::{Card, Expansion, Page, group},
     tabs::Workspace,
+    update::{self, Updates},
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, Global, InteractiveElement, ParentElement,
-    Render, Role, Stateful, Styled, Window, div,
+    Render, Role, SharedString, Stateful, Styled, Window, div,
 };
 
 pub(crate) const LOCATION: &str = "::rsexplorer-settings";
@@ -208,6 +209,58 @@ fn setup_cards<E: Render + 'static>(
     cards
 }
 
+/// Only a copy that the setup installed updates itself.
+fn automatic_updates<E: Render + 'static>(page: &Page<E>, cx: &App) -> Option<AnyElement> {
+    let updates = update::shared(cx)?;
+    let on = updates.read(cx).automatic();
+    let title = tr(Text::AutomaticUpdates);
+    let switch = page.switch("automatic-updates", title, on, true, move |_, cx| {
+        updates.update(cx, |updates, cx| updates.set_automatic(!on, cx));
+    });
+    Some(
+        page.card(
+            Card::new("automatic-updates-card", title)
+                .glyph(Icon::Refresh)
+                .detail(tr(Text::AutomaticUpdatesText))
+                .control(switch),
+        ),
+    )
+}
+
+/// The row under the version: what is known of a newer one, and what can be done about it.
+fn updates_row<E: Render + 'static>(page: &Page<E>, cx: &App) -> Option<Card> {
+    use update::State;
+    let updates = update::shared(cx)?;
+    let state = updates.read(cx).state();
+    let detail = match state {
+        State::Idle => None,
+        State::Current => Some(tr(Text::UpToDate).into()),
+        State::Checking => Some(tr(Text::CheckingForUpdates).into()),
+        State::Downloading => Some(tr(Text::DownloadingUpdate).into()),
+        State::Ready(_) if updates.read(cx).installs_itself() => Some(tr(Text::UpdateReady).into()),
+        State::Ready(_) => Some(tr(Text::UpdateOnRestart).into()),
+        State::Failed(error) => Some(SharedString::from(error)),
+    };
+    let busy = matches!(state, State::Checking | State::Downloading);
+    let (label, enabled, run): (_, _, fn(&mut Updates, &mut Context<Updates>)) = match state {
+        State::Ready(_) => (
+            Text::RestartToUpdate,
+            Updates::can_restart(cx),
+            Updates::restart,
+        ),
+        _ => (Text::CheckForUpdates, !busy, Updates::check),
+    };
+    let button = page.button("update", tr(label), enabled, {
+        let updates = updates.clone();
+        move |_, cx| updates.update(cx, run)
+    });
+    let card = Card::new("updates", tr(Text::Updates)).control(button);
+    Some(match detail {
+        Some(detail) => card.detail(detail),
+        None => card,
+    })
+}
+
 /// This screen is outside the tab model. It cannot become a path, affect
 /// history, or steal a folder or file-selection request from another process.
 pub(crate) fn welcome(window: &mut Window, cx: &mut Context<Workspace>) -> Stateful<Div> {
@@ -217,7 +270,9 @@ pub(crate) fn welcome(window: &mut Window, cx: &mut Context<Workspace>) -> State
     page.welcome(
         |side| crate::app_icon::artwork(side, window.scale_factor()),
         tr(Text::WelcomeTitle),
-        setup_cards(&state, &page, cx),
+        setup_cards(&state, &page, cx)
+            .into_iter()
+            .chain(automatic_updates(&page, cx)),
         tr(Text::WelcomeText),
         (
             tr(Text::StartBrowsing),
@@ -242,6 +297,7 @@ pub(crate) fn render(
     let options = cx.weak_entity();
     let integration = group(tr(Text::WindowsIntegration))
         .children(setup_cards(&state, &page, cx))
+        .children(automatic_updates(&page, cx))
         .child(
             page.card(
                 Card::new("folder-options", tr(Text::FolderOptions))
@@ -285,7 +341,14 @@ pub(crate) fn render(
                 .detail(tr(Text::Copyright))
                 .note(trf(Text::Version, &[&env!("CARGO_PKG_VERSION")])),
             &state.read(cx).about,
-            [
+            std::iter::once(updates_row(&page, cx).unwrap_or_else(|| {
+                link(
+                    "updates",
+                    tr(Text::CheckForUpdates),
+                    repository!("/releases/latest"),
+                )
+            }))
+            .chain([
                 link("source-code", tr(Text::SourceCode), repository!("")),
                 link(
                     "report-problem",
@@ -294,7 +357,7 @@ pub(crate) fn render(
                 ),
                 link("whats-new", tr(Text::WhatsNew), repository!("/releases")),
                 Card::new("credits", tr(Text::Credits)).links(credits),
-            ],
+            ]),
             move |_, cx| {
                 disclosure.update(cx, |settings, cx| {
                     settings.about.toggle();

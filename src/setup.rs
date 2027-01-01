@@ -47,8 +47,8 @@ const PATIENCE: Duration = Duration::from_secs(10);
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Step {
-    /// Ends the copy of RSExplorer in this folder, whichever version it is.
-    Close(PathBuf),
+    /// Ends the copy of RSExplorer in this folder, whichever version it is. Only one without a window, if `idle`.
+    Close { folder: PathBuf, idle: bool },
     /// Updates the search service only for an account that already uses it.
     UpdateService(Option<isize>),
     /// Takes out of Windows what this copy put there, as `--uninstall` does.
@@ -58,7 +58,7 @@ pub(crate) enum Step {
 impl Step {
     pub(crate) fn run(self) -> i32 {
         let ended = match self {
-            Self::Close(folder) => close(&folder, PATIENCE),
+            Self::Close { folder, idle } => close(&folder, PATIENCE, idle),
             Self::UpdateService(window) => search_service::update(window).map(|()| 0),
             Self::Uninstall(window) => {
                 default_manager::withdraw().map(|()| match search_service::remove(window) {
@@ -80,7 +80,7 @@ impl Step {
 
 /// Closes the windows of the program in `folder` as their close buttons do, and has it give up waiting for requests.
 /// It then ends by itself, after what was started in it is done. It is never ended from outside.
-fn close(folder: &Path, patience: Duration) -> io::Result<i32> {
+fn close(folder: &Path, patience: Duration, idle: bool) -> io::Result<i32> {
     let Ok(program) = std::fs::canonicalize(folder.join("RSExplorer.exe")) else {
         return Ok(0);
     };
@@ -93,9 +93,16 @@ fn close(folder: &Path, patience: Duration) -> io::Result<i32> {
             return Ok(found);
         }
         found |= RAN;
-        for window in windows_of(&processes) {
+        let windows = windows_of(&processes);
+        if !windows.is_empty() {
             found |= HAD_WINDOWS;
-            if asked.insert(window.0 as usize) {
+            if idle {
+                return Ok(found | BUSY);
+            }
+        }
+        for window in windows {
+            // One that is disabled waits for an answer to a dialog of its own, which is not for setup to give.
+            if unsafe { IsWindowEnabled(window) }.as_bool() && asked.insert(window.0 as usize) {
                 let _ = unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
             }
         }
@@ -145,8 +152,7 @@ fn image(process: u32) -> Option<PathBuf> {
     launch::image(process)
 }
 
-/// The windows of these processes that a person could close now. One that is disabled waits for an answer to a
-/// dialog of its own, which is not for setup to give.
+/// The browsing windows of these processes, minimized ones too.
 fn windows_of(processes: &[u32]) -> Vec<HWND> {
     struct Search<'a> {
         processes: &'a [u32],
@@ -166,7 +172,6 @@ fn windows_of(processes: &[u32]) -> Vec<HWND> {
             && String::from_utf16_lossy(&class[..length.max(0) as usize]) == "GpuiFast::Window";
         if ours
             && unsafe { IsWindowVisible(window) }.as_bool()
-            && unsafe { IsWindowEnabled(window) }.as_bool()
             && unsafe { GetWindow(window, GW_OWNER) }.is_err()
         {
             search.found.push(window);
@@ -195,14 +200,22 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("rsexplorer-setup-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
-        assert_eq!(close(&folder, PATIENCE).unwrap(), 0, "no program there");
+        assert_eq!(
+            close(&folder, PATIENCE, false).unwrap(),
+            0,
+            "no program there"
+        );
 
         let program = folder.join("RSExplorer.exe");
         let shell = crate::shell::windows_directory()
             .unwrap()
             .join(r"System32\cmd.exe");
         std::fs::copy(&shell, &program).unwrap();
-        assert_eq!(close(&folder, PATIENCE).unwrap(), 0, "it does not run");
+        assert_eq!(
+            close(&folder, PATIENCE, false).unwrap(),
+            0,
+            "it does not run"
+        );
 
         // Waits for its input, without a window, until the pipe is closed. The same program elsewhere is another's.
         let wait = |program: &Path| {
@@ -217,11 +230,11 @@ mod tests {
         let mut other = wait(&shell);
         let mut own = wait(&program);
         let short = Duration::from_millis(300);
-        assert_eq!(close(&folder, short).unwrap(), RAN | BUSY);
+        assert_eq!(close(&folder, short, false).unwrap(), RAN | BUSY);
         assert!(own.try_wait().unwrap().is_none());
 
         drop(own.stdin.take());
-        assert!(matches!(close(&folder, PATIENCE).unwrap(), 0 | RAN));
+        assert!(matches!(close(&folder, PATIENCE, false).unwrap(), 0 | RAN));
         own.wait().unwrap();
         assert!(other.try_wait().unwrap().is_none());
         drop(other.stdin.take());

@@ -58,7 +58,7 @@ mod volume;
 
 #[cfg(feature = "service")]
 pub use cli::run;
-pub use client::{Answer, Folders, Index, Registration, Source, install, registration, uninstall};
+pub use client::{Answer, Folders, Index, Registration, Source, install, older, registration, uninstall};
 pub use proto::{DriveState, DriveStatus, Hit, Status};
 pub use wanted::Test;
 
