@@ -15,10 +15,6 @@ description = "Keeps the names of the files on the PC's NTFS drives and finds th
 default = ["service"]
 # The service and its installer. The program itself takes this crate without it: the client alone.
 service = ["dep:memchr", "dep:rayon", "dep:thiserror"]
-# Lets a test ask an index behind another pipe than the service's. Never in a program that is given to others.
-any-pipe = []
-# A made-up drive behind a pipe of its own, to rehearse the owner's test without installing anything.
-rehearsal = ["service", "any-pipe"]
 
 [lib]
 name = "rsexplorer_index"
@@ -28,9 +24,6 @@ name = "rsexplorer-index"
 path = "src/main.rs"
 required-features = ["service"]
 
-[[example]]
-name = "measure"
-required-features = ["rehearsal"]
 
 [dependencies]
 memchr = { version = "2", optional = true }
@@ -58,13 +51,10 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-[dev-dependencies]
-windows = { version = "0.62", features = ["Win32_System_ProcessStatus"] }
 
 # What glint holds its own index to, as far as it is about safety.
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 unreachable_pub = "warn"
 
 [lints.clippy]

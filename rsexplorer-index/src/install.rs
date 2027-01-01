@@ -26,8 +26,7 @@ use windows::Win32::System::Services::{
 };
 use windows::core::{PCWSTR, PWSTR};
 
-/// What installing and removing ask of Windows' service manager and of the service's registry key: [`Windows`], or a
-/// test's own.
+/// What installing and removing ask of Windows' service manager and of the service's registry key.
 trait Manager {
     /// An open service.
     type Service;
@@ -82,8 +81,7 @@ trait Manager {
     fn set_users(&self, users: &[String]) -> io::Result<()>;
 }
 
-/// Where the service is installed and keeps its data: Program Files and LocalSystem's local app data
-/// ([`Places::windows`]), or a test's folders.
+/// Where the service is installed and keeps its data: Program Files and LocalSystem's local app data.
 struct Places {
     /// The folder its executable is installed in.
     dir: PathBuf,
@@ -629,6 +627,3 @@ fn drop_privileges(service: &Sc) -> io::Result<()> {
     }
     .map_err(os_error)
 }
-
-#[cfg(test)]
-mod tests;

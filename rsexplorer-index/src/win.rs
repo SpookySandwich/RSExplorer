@@ -14,8 +14,6 @@ mod disk;
 mod files;
 #[cfg(feature = "service")]
 mod handle;
-#[cfg(feature = "rehearsal")]
-mod listing;
 #[cfg(feature = "service")]
 mod process;
 #[cfg(feature = "service")]
@@ -24,8 +22,6 @@ mod registry;
 mod volumes;
 
 pub(crate) use language::is_known as language_is_known;
-#[cfg(all(test, feature = "service"))]
-pub(crate) use language::{sort_key, testing};
 pub(crate) use pipes::{pipe_available, wait_for_pipe};
 pub(crate) use place::place_of;
 pub(crate) use security::{current_user_sid, owner_of};
@@ -36,21 +32,12 @@ pub(crate) use shell::run_elevated;
 pub(crate) use files::{file_system, fixed_drives};
 #[cfg(feature = "service")]
 pub(crate) use handle::Handle;
-#[cfg(feature = "rehearsal")]
-pub(crate) use listing::list;
-#[cfg(test)]
-#[cfg(feature = "service")]
-pub(crate) use process::private_bytes;
 #[cfg(feature = "service")]
 pub(crate) use process::{give_back, high_qos, load_only_from_system};
 #[cfg(feature = "service")]
 pub(crate) use registry::{Key, data_dir, program_files};
 #[cfg(feature = "service")]
 pub(crate) use security::{SecurityDescriptor, client_sid, interactive_user_sid, is_elevated, is_sid};
-#[cfg(feature = "rehearsal")]
-pub(crate) use volumes::last_usn;
-#[cfg(all(test, feature = "rehearsal"))]
-pub(crate) use volumes::read_usn_journal_as_a_user;
 #[cfg(feature = "service")]
 pub(crate) use volumes::{
     can_be_unplugged, cancel_io, create_usn_journal, ntfs_file_record, ntfs_volume_data, query_usn_journal, read_at,

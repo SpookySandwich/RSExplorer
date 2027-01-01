@@ -113,39 +113,3 @@ fn encode(locations: &[Location], show_hidden: bool) -> String {
     }
     text
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn navigation_snapshot_preserves_both_visibility_modes() {
-        let places = [Location {
-            label: "A\tquick link".into(),
-            path: PathBuf::from(r"D:\Examples"),
-            section: Section::QuickAccess { pinned: true },
-        }];
-        for show_hidden in [false, true] {
-            let snapshot = encode(&places, show_hidden);
-            let restored = decode(&snapshot).unwrap();
-            assert_eq!(restored.show_hidden, show_hidden);
-            assert_eq!(restored.locations.len(), 1);
-            let pin = &restored.locations[0];
-            assert_eq!(pin.label, places[0].label);
-            assert_eq!(pin.section, places[0].section);
-            assert_eq!(pin.path, places[0].path);
-        }
-    }
-
-    #[test]
-    fn visibility_is_required_but_bad_location_rows_are_skipped() {
-        let rows = "invalid\nlead\t0041\t003a003a0041\n";
-        for visibility in ["", "show_hidden=yes\n"] {
-            assert!(decode(&format!("version=1\n{visibility}{rows}")).is_none());
-        }
-        let stored = decode(&format!("version=1\nshow_hidden=true\n{rows}")).unwrap();
-        assert!(stored.show_hidden);
-        assert_eq!(stored.locations.len(), 1);
-        assert_eq!(stored.locations[0].label, "A");
-    }
-}

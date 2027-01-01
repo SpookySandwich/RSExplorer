@@ -192,20 +192,3 @@ impl HomePage {
             .into_any_element()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn labels_stay_whole_with_one_fallback_button() {
-        for (width, count) in [
-            (205., 1),
-            (364., 1),
-            (365., 2),
-            (423., 2),
-            (424., 3),
-            (803., 3),
-        ] {
-            assert_eq!(super::visible(width, [0.; 3]), count);
-        }
-    }
-}

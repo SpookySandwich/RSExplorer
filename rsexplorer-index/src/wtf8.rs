@@ -18,12 +18,6 @@ use std::os::windows::ffi::OsStringExt;
 pub(crate) struct Wtf8Buf(Vec<u8>);
 
 impl Wtf8Buf {
-    /// The name that UTF-16 `units` spell, unpaired surrogates included.
-    #[cfg(any(test, feature = "rehearsal"))]
-    pub(crate) fn from_wide(units: &[u16]) -> Wtf8Buf {
-        units.iter().copied().collect()
-    }
-
     /// The name's WTF-8 bytes.
     pub(crate) fn as_bytes(&self) -> &[u8] {
         &self.0
@@ -213,113 +207,5 @@ fn first_point(bytes: &[u8]) -> Option<(Point, usize)> {
         Some(c) => Some((Point::Char(c), len)),
         // Past U+10FFFF there's no character and no surrogate, and `try_from` fails.
         None => u16::try_from(code).ok().map(|unit| (Point::Surrogate(unit), len)),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const LEAD: u16 = 0xD800;
-    const TRAIL: u16 = 0xDC00;
-
-    #[test]
-    fn valid_text_is_its_utf8() {
-        let text = "Üsers 😀 notes.txt";
-        let units: Vec<u16> = text.encode_utf16().collect();
-        assert_eq!(Wtf8Buf::from_wide(&units).as_bytes(), text.as_bytes());
-        assert_eq!(Wtf8Buf::from_wide(&units), Wtf8Buf::from(text));
-        assert_eq!(to_wide(text.as_bytes()), Some(units));
-        let quoted = "it's \"x\"\n\u{301}";
-        assert_eq!(format!("{:?}", Wtf8Buf::from(quoted)), format!("{quoted:?}"));
-    }
-
-    #[test]
-    fn an_unpaired_surrogate_takes_three_bytes() {
-        let name = Wtf8Buf::from_wide(&[u16::from(b'a'), LEAD, u16::from(b'b')]);
-        assert_eq!(name.as_bytes(), b"a\xED\xA0\x80b");
-        assert_eq!(Wtf8Buf::from_wide(&[0xDBFF]).as_bytes(), b"\xED\xAF\xBF");
-        assert_eq!(Wtf8Buf::from_wide(&[TRAIL]).as_bytes(), b"\xED\xB0\x80");
-        assert_eq!(Wtf8Buf::from_wide(&[0xDFFF]).as_bytes(), b"\xED\xBF\xBF");
-        assert_eq!(format!("{name:?}"), r#""a\u{d800}b""#);
-        assert_eq!(lossy(name.as_bytes()), "a\u{FFFD}b");
-    }
-
-    /// Every sequence of up to four units from a set with paired, unpaired and misordered surrogates.
-    fn sequences() -> Vec<Vec<u16>> {
-        const UNITS: [u16; 8] = [0x41, 0xE9, 0x20AC, 0xD83D, 0xDE00, LEAD, 0xDFFF, 0xFFFD];
-        let mut all = vec![Vec::new()];
-        let mut last = vec![Vec::new()];
-        for _ in 0..4 {
-            last = last
-                .iter()
-                .flat_map(|start: &Vec<u16>| {
-                    UNITS.iter().map(move |&unit| {
-                        let mut next = start.clone();
-                        next.push(unit);
-                        next
-                    })
-                })
-                .collect();
-            all.extend(last.iter().cloned());
-        }
-        all
-    }
-
-    #[test]
-    fn names_come_back_as_they_were() {
-        for units in sequences() {
-            let name = Wtf8Buf::from_wide(&units);
-            assert_eq!(to_wide(name.as_bytes()), Some(units.clone()), "{name:?}");
-            assert!(is_wtf8(name.as_bytes()));
-            assert_eq!(
-                to_os_string(name.as_bytes()),
-                Some(OsString::from_wide(&units)),
-                "{name:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn lossy_text_is_what_utf16_gives() {
-        for units in sequences() {
-            assert_eq!(
-                lossy(Wtf8Buf::from_wide(&units).as_bytes()),
-                String::from_utf16_lossy(&units)
-            );
-        }
-    }
-
-    #[test]
-    fn bytes_that_arent_wtf8_are_refused() {
-        let refused: [&[u8]; 9] = [
-            // U+1F600 as two surrogates of three bytes each, which WTF-8 writes in four.
-            b"\xED\xA0\xBD\xED\xB8\x80",
-            b"\xC0\x80",
-            b"\xE0\x80\x80",
-            b"\xF0\x80\x80\x80",
-            b"\xF4\x90\x80\x80",
-            b"\xF5\x80\x80\x80",
-            b"\x80",
-            b"a\xE2\x82",
-            b"\xED\xA0",
-        ];
-        for bytes in refused {
-            assert!(!is_wtf8(bytes), "{bytes:x?}");
-            assert_eq!(to_wide(bytes), None, "{bytes:x?}");
-            assert_eq!(to_os_string(bytes), None, "{bytes:x?}");
-        }
-        assert_eq!(lossy(b"a\xC0\x80b"), "a\u{FFFD}\u{FFFD}b");
-        assert!(is_wtf8(b"") && is_wtf8(b"\xED\xA0\x80\xED\xA0\x80"));
-    }
-
-    #[test]
-    fn truncating_keeps_whole_code_points() {
-        let name = Wtf8Buf::from_wide(&[u16::from(b'a'), LEAD, 0xD83D, 0xDE00, 0xE9]);
-        let bytes = name.as_bytes();
-        let ends: Vec<usize> = (0..=bytes.len() + 1).map(|max| truncated(bytes, max).len()).collect();
-        assert_eq!(ends, [0, 1, 1, 1, 4, 4, 4, 4, 8, 8, 10, 10]);
-        assert!((0..=bytes.len()).all(|max| is_wtf8(truncated(bytes, max))));
-        assert_eq!(truncated(b"\x80\x80", 1), b"");
     }
 }

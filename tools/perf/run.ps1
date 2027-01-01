@@ -1,4 +1,4 @@
-# Uses the same Win32 desktop and job wrapper as the visual tests. No input on the interactive desktop.
+# Uses the same Win32 desktop and job wrapper as tools/compare. No input on the interactive desktop.
 param([string]$Root="$PSScriptRoot\..\..\target\wf-perf", [string]$Out='pilot', [int]$Rounds=1, [string[]]$Cases=@('Basic','Large'),[switch]$Probe,[switch]$DetailsPane,[Alias('PhotoScale')][ValidateSet(1,2)][int]$Scale=1,[switch]$PhotoOpen,[switch]$HomeOpen,[ValidateSet(1,2)][int]$HomeColumns=1,[switch]$PhotoVisit,[switch]$FreshPhotos,[switch]$NameOnly,[switch]$Response,[ValidateRange(0,6000)][int]$ScrollSteps=0,[switch]$MemoryOnly,[switch]$SyncWheel,[ValidateRange(2,12)][int]$Tabs,[ValidateRange(1,20)][int]$TabCycles=1,[string]$Baseline,[ValidateRange(0,100)][int]$DelayMs=0)
 $ErrorActionPreference='Stop'
 if($HomeColumns -ne 1 -and !$HomeOpen){throw 'Use -HomeColumns 2 with -HomeOpen'}

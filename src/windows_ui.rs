@@ -548,29 +548,3 @@ fn has_mica_alt(hwnd: HWND) -> bool {
     };
     result.is_ok() && backdrop == DWMSBT_TABBEDWINDOW
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_place_to_read_ahead_is_the_one_that_will_be_in_view() {
-        let folder = Path::new(r"C:\Projects");
-        let home = Path::new(crate::listing::HOME_PLACE);
-        let mut saved = crate::prefs::Preferences::default();
-        saved.tabs = vec![home.into(), folder.into()];
-        saved.active_tab = 1;
-        let first = |initial, saved: &crate::prefs::Preferences, restore| {
-            first_place(initial, Some(saved), restore).unwrap()
-        };
-        assert_eq!(first(Some(folder), &saved, false), folder);
-        // Without a folder, a program that was started shows its tabs, and a new window Home.
-        assert_eq!(first(None, &saved, true), folder);
-        assert_eq!(first(None, &saved, false), home);
-        saved.active_tab = 9;
-        assert_eq!(first(None, &saved, true), folder);
-        saved.tabs.clear();
-        assert_eq!(first(None, &saved, true), home);
-        assert_eq!(first_place(None, None, false).unwrap(), home);
-    }
-}

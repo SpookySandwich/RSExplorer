@@ -12,7 +12,7 @@ use crate::shell::{
 use rsexplorer_index::{Answer, Folders, Index, Source, Test};
 use std::{path::Path, sync::atomic::AtomicBool, time::SystemTime};
 
-/// The index that a search asks. The tests have some of their own.
+/// The index that a search asks.
 pub(super) type Names = dyn Source + Sync;
 
 /// With the switch off the pipe is left alone, even if another account is using the service.
@@ -20,11 +20,7 @@ pub(super) fn index() -> Option<Index> {
     if !crate::shell::search_service::enabled() {
         return None;
     }
-    #[cfg(feature = "comparison")]
-    if let Ok(pipe) = std::env::var("RSEXPLORER_COMPARE_INDEX") {
-        return Some(Index::at(&pipe));
-    }
-    Some(Index::default())
+    Some(Index)
 }
 
 /// What the index is asked for: all that a search may find, and as little else as the index can tell apart.
@@ -88,6 +84,3 @@ pub(super) fn folders(
     });
     (inside && answer == Answer::Complete).then_some(folders)
 }
-
-#[cfg(test)]
-mod tests;

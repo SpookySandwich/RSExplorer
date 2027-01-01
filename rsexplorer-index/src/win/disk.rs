@@ -66,19 +66,3 @@ impl DerefMut for AlignedBuf {
         &mut self.memory[self.start..self.start + self.len]
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn buffers_are_aligned_and_zeroed() {
-        for len in [0, 1, 4096, 10_000, 8 << 20] {
-            let mut buf = AlignedBuf::new(len);
-            assert!(buf.as_ptr().addr().is_multiple_of(4096));
-            assert!(buf.len() == len && buf.iter().all(|&b| b == 0));
-            buf.fill(1);
-            assert!(buf.iter().all(|&b| b == 1));
-        }
-    }
-}

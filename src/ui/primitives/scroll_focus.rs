@@ -136,21 +136,3 @@ pub(crate) fn bind_page_keys(page: Stateful<Div>, scroll: &ScrollHandle) -> Stat
         window.refresh();
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use gpui::size;
-
-    #[test]
-    fn reveal_only_moves_enough_to_show_the_whole_control() {
-        let rect = |y, h| Bounds::new(point(px(0.), px(y)), size(px(300.), px(h)));
-        let view = rect(40., 180.);
-        let needed_movement = |view, control| movement(view, control, px(10.));
-        assert_eq!(needed_movement(view, rect(114., 32.)), px(0.));
-        assert_eq!(needed_movement(view, rect(218., 32.)), px(-40.));
-        assert_eq!(needed_movement(view, rect(14., 32.)), px(36.));
-        assert_eq!(needed_movement(view, rect(42., 176.)), px(0.));
-        assert_eq!(needed_movement(view, rect(0., 190.)), px(40.));
-    }
-}

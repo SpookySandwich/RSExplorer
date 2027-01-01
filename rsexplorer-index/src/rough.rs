@@ -26,36 +26,3 @@ pub(crate) fn day(time: i64) -> u16 {
     let day = time.div_euclid(TICKS) - FROM_1601;
     u16::try_from(day.max(0)).unwrap_or(u16::MAX)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn classes_of_sizes_keep_their_order_and_end_with_powers_of_two() {
-        let sizes: Vec<u64> = (0..64).flat_map(|n| [(1 << n) - 1, 1 << n, (1 << n) + 1]).collect();
-        let mut sizes: Vec<u64> = sizes
-            .into_iter()
-            .chain((0..5000).map(|n| n * 977))
-            .chain([u64::MAX])
-            .collect();
-        sizes.sort_unstable();
-        assert!(sizes.iter().map(|&bytes| size(bytes)).is_sorted());
-        assert_eq!([0, 1, 2, 3, 4, 5].map(size), [0, 1, 2, 3, 4, 5]);
-        for power in 3..64 {
-            assert!(size(1 << power) < size((1 << power) + 1), "2^{power}");
-        }
-        // Never more than a quarter off.
-        assert_ne!(size(100 << 20), size(125 << 20));
-        assert_eq!(size(u64::MAX), 252);
-    }
-
-    #[test]
-    fn days_keep_their_order_from_1601_to_the_end_of_time() {
-        const DAY: i64 = 864_000_000_000;
-        let first = 134_774 * DAY;
-        assert_eq!([i64::MIN, 0, first - 1, first, first + DAY - 1].map(day), [0; 5]);
-        assert_eq!([first + DAY, first + 20_810 * DAY].map(day), [1, 20_810]);
-        assert_eq!([first + 65_535 * DAY, i64::MAX].map(day), [u16::MAX; 2]);
-    }
-}

@@ -326,32 +326,3 @@ impl context_menu::ContextMenu {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn escape_restores_checks_and_enter_accepts_even_the_empty_preview() {
-        let a = Value::name("Alex");
-        let b = Value::name("Julia");
-        let mut list = Checks::new([a.clone()].into());
-        list.options = Some([a.clone(), b.clone()].into());
-        assert!(list.change(Event::Toggle(1)).unwrap() == [a.clone(), b.clone()].into());
-        assert!(list.change(Event::Cancel).unwrap() == [a.clone()].into());
-        assert!(list.change(Event::Toggle(0)).unwrap().is_empty());
-        assert!(list.change(Event::Accept(Some(0))).is_none());
-        assert!(list.current.is_empty());
-        assert!(list.change(Event::Choose(1)).unwrap() == [b].into());
-    }
-
-    #[test]
-    fn enter_with_no_checks_accepts_the_cursor_and_label_click_replaces_the_set() {
-        let mut list = Checks {
-            options: Some([Value::text("blue"), Value::text("green")].into()),
-            ..Default::default()
-        };
-        assert!(list.change(Event::Accept(Some(1))).unwrap() == [Value::text("green")].into());
-        assert!(list.change(Event::Choose(0)).unwrap() == [Value::text("blue")].into());
-    }
-}

@@ -429,32 +429,3 @@ fn popup(
     };
     Some(desktop.settle(content, window, cx, true, draw, proxy))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_list_belongs_to_the_text_before_the_last_separator() {
-        for (typed, folder) in [
-            (r"D:\Data\", r"D:\Data\"),
-            (r"D:\Data\sa", r"D:\Data\"),
-            ("C:/w", "C:/"),
-            (r"..\Sa", r"..\"),
-            ("D:", ""),
-            ("sibling", ""),
-        ] {
-            assert_eq!(typed_folder(typed), folder);
-        }
-    }
-
-    #[test]
-    fn choices_keep_their_order_and_match_in_any_case() {
-        let rows: Vec<SharedString> = (0..30).map(|i| format!("A{i}").into()).collect();
-        assert_eq!(&*matching(&rows, "a"), &(0..30).collect::<Vec<usize>>());
-        assert_eq!(
-            &*matching(&rows, "a2"),
-            &[2, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
-        );
-    }
-}

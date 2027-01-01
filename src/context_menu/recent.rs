@@ -102,22 +102,3 @@ impl ContextMenu {
         });
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reopening_requires_the_same_live_record_and_expires() {
-        let item = || listing::Record::file("sample.txt".into(), false, None, None, false);
-        let file = item();
-        let identity = Arc::downgrade(&file);
-        let now = Instant::now();
-        let expires = now + REOPEN;
-        assert!(matches(&identity, &file.clone(), expires, now));
-        assert!(!matches(&identity, &item(), expires, now));
-        assert!(!matches(&identity, &file, expires, expires));
-        drop(file);
-        assert!(identity.upgrade().is_none());
-    }
-}

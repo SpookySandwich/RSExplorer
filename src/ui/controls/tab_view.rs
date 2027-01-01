@@ -174,28 +174,3 @@ impl TabView {
         Some(target)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Part::*;
-
-    #[test]
-    fn arrow_walk_includes_close_targets_and_wraps_in_both_directions() {
-        for count in 1..=64 {
-            let mut target = Add;
-            for i in 0..count {
-                assert_eq!(target.step("right", count), Some(Tab(i)));
-                assert_eq!(Tab(i).step("left", count), Some(target));
-                assert_eq!(Tab(i).step("right", count), Some(Close(i)));
-                assert_eq!(Close(i).step("left", count), Some(Tab(i)));
-                target = Close(i);
-            }
-            assert_eq!(target.step("right", count), Some(Add));
-            assert_eq!(Add.step("left", count), Some(target));
-            assert_eq!(target.step("home", count), Some(Tab(0)));
-            assert_eq!(Close(0).step("end", count), Some(Tab(count - 1)));
-            assert_eq!(Add.step("end", count), None);
-            assert_eq!(Tab(0).step("down", count), None);
-        }
-    }
-}

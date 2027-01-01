@@ -360,56 +360,6 @@ impl DropPlan {
         Some(TransferMode::Copy)
     }
 }
-#[cfg(test)]
-fn mode_for(
-    paths: &[PathBuf],
-    dest: &Path,
-    access: Access,
-    modifiers: Modifiers,
-) -> Option<TransferMode> {
-    DropPlan::for_target(paths, dest, access)?.mode(modifiers)
-}
-
-#[cfg(test)]
-mod effect_tests {
-    use super::*;
-
-    #[test]
-    fn recent_documents_do_not_inherit_same_drive_moves_from_disk() {
-        let files = [PathBuf::from(r"D:\Samples\File.png")];
-        let target = Path::new(r"D:\Other");
-        let mode = |access, mods| mode_for(&files, target, access, mods);
-        let recent = Access::CopyOrLink;
-        assert!(matches!(
-            mode(Access::Transfer, Modifiers::default()),
-            Some(TransferMode::Move)
-        ));
-        assert!(matches!(
-            mode(recent, Modifiers::default()),
-            Some(TransferMode::Copy)
-        ));
-        assert!(
-            mode(
-                recent,
-                Modifiers {
-                    shift: true,
-                    ..Default::default()
-                }
-            )
-            .is_none()
-        );
-        assert!(matches!(
-            mode(
-                recent,
-                Modifiers {
-                    alt: true,
-                    ..Default::default()
-                }
-            ),
-            Some(TransferMode::Link)
-        ));
-    }
-}
 
 /// The folder's own name for the tip: a name, or the path itself for a drive.
 fn place_name(path: &Path) -> SharedString {

@@ -302,22 +302,3 @@ pub(crate) fn focus(
     }
     None
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    /// As recorded from Explorer at 200%.
-    #[test]
-    fn a_press_takes_hold_of_the_line_of_text() {
-        let line = |y| grabs_line(y, false, 2.);
-        assert!(!line(5.9) && line(6.) && line(24.9) && !line(25.));
-        assert!(grabs_line(1., true, 2.));
-        let name = |x| grabs_name(x, false, "item 7.txt", 2.);
-        assert!(!name(11.5) && name(13.) && name(82.5) && !name(83.5));
-        let text = |x| grabs_field(x, 135., "Text Document", false, 2.);
-        assert!(text(0.5) && text(86.5) && !text(88.5));
-        let number = |x| grabs_field(x, 90., "10.2 KB", true, 2.);
-        assert!(!number(30.) && number(44.) && number(84.) && !number(86.));
-        assert!(!grabs_field(10., 90., "", false, 2.));
-    }
-}

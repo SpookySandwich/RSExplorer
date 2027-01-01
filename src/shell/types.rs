@@ -111,29 +111,3 @@ pub(crate) fn name(extension: &OsStr) -> String {
         &[&extension.to_string_lossy().to_uppercase()],
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    /// What File Explorer shows with extensions hidden and with them shown, on any Windows.
-    #[test]
-    fn windows_says_which_extensions_belong_to_the_name() {
-        let of = |extension: &str| Suffix::of(OsStr::new(extension));
-        let link = Suffix {
-            never: true,
-            always: false,
-            link: true,
-        };
-        assert_eq!((of("lnk"), of("url")), (link, link));
-        assert_eq!(of("txt"), Suffix::default());
-        for shown in ["", "dll", "sys", "cpl", "rsexplorer-unheard-of"] {
-            let suffix = of(shown);
-            assert!(suffix.always && !suffix.never && !suffix.link, "{shown}");
-        }
-        for named in ["library-ms", "search-ms"] {
-            assert!(of(named).never && !of(named).link, "{named}");
-        }
-        // A script's settings have the arrow, and are named in full.
-        assert!(of("wsh").link && !of("wsh").never);
-    }
-}

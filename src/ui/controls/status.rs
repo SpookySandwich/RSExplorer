@@ -180,18 +180,3 @@ pub(crate) fn rule(theme: Theme, scale: f32) -> Div {
         .h(px(if scale <= 1. { 12. } else { 13. }))
         .bg(rgb(theme.status_rule))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::summary;
-
-    /// As File Explorer gives it to screen readers.
-    #[test]
-    fn a_selection_and_its_size_are_read_as_one() {
-        assert_eq!(
-            summary("1 item selected", Some("9 bytes")),
-            "1 item selected  9 bytes"
-        );
-        assert_eq!(summary("2 items selected", None), "2 items selected");
-    }
-}

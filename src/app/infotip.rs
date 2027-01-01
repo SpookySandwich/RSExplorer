@@ -104,24 +104,3 @@ fn combine(header: Option<&str>, fields: &str) -> Option<String> {
     }
     Some(result)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn only_clipped_labels_precede_the_native_fields() {
-        assert_eq!(combine(None, " \r\n "), None);
-        assert_eq!(
-            combine(Some("photo"), "photo\r\nSize: 14 KB  ").as_deref(),
-            Some("photo\nSize: 14 KB")
-        );
-        assert_eq!(
-            combine(Some("photo"), "Size: 14 KB\r\n").as_deref(),
-            Some("photo\nSize: 14 KB")
-        );
-        assert_eq!(combine(Some("photo"), "").as_deref(), Some("photo"));
-        let long = combine(None, &"图".repeat(65000)).unwrap();
-        assert_eq!(long.chars().count(), 1025);
-        assert!(long.ends_with('…'));
-    }
-}

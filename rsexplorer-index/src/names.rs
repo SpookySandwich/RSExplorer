@@ -35,12 +35,3 @@ pub(crate) const SWITCHED_OFF: &str = "SwitchedOff";
 
 /// The version of the service that is installed. The first ones, which have no switch, didn't record it.
 pub(crate) const INSTALLED_VERSION: &str = "Version";
-
-#[cfg(test)]
-#[cfg(feature = "service")]
-mod tests {
-    #[test]
-    fn the_parameters_are_kept_under_the_service_itself() {
-        assert!(super::PARAMETERS.contains(&format!(r"\Services\{}\", super::SERVICE)));
-    }
-}

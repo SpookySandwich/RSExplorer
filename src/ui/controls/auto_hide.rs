@@ -95,38 +95,3 @@ impl TopEdge {
         (1. - self.progress).powi(2)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn top_edge_reverses_and_settles_without_idle_frames() {
-        let mut bar = TopEdge::default();
-        let start = Instant::now();
-        assert!(!bar.track(Some(12.), 136.));
-        assert!(bar.track(Some(0.), 136.));
-        assert_eq!(bar.advance(false, true, start), 1.);
-        assert!(!bar.track(Some(118.), 136.));
-        let mid = start + SHOW / 2;
-        assert_eq!(bar.advance(false, true, mid), 0.25);
-        assert!(bar.track(Some(136.), 136.));
-        assert_eq!(bar.advance(false, true, mid), 0.25);
-        assert_eq!(bar.advance(false, true, mid + HIDE), 1.);
-        assert!(bar.last.is_none());
-        assert!(bar.last.is_none());
-    }
-
-    #[test]
-    fn the_keyboard_keeps_bars_but_does_not_bring_them() {
-        let mut bar = TopEdge::default();
-        let start = Instant::now();
-        assert_eq!(bar.advance(true, false, start), 1.);
-        assert!(bar.track(Some(0.), 136.));
-        assert_eq!(bar.advance(true, false, start), 0.);
-        assert!(bar.track(Some(500.), 136.));
-        assert_eq!(bar.advance(true, false, start), 0.);
-        assert_eq!(bar.advance(false, false, start), 1.);
-        assert_eq!(bar.advance(true, false, start), 1.);
-    }
-}

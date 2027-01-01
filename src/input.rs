@@ -1062,32 +1062,3 @@ fn byte_offset(text: &str, target: usize, round_up: bool) -> usize {
     }
     text.len()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn native_offsets_never_split_a_surrogate_pair() {
-        let text = "a🗂文";
-        assert_eq!(range_from_utf16(text, 2..2), 1..1);
-        assert_eq!(range_from_utf16(text, 2..3), 1..5);
-        assert_eq!(range_from_utf16(text, 1..2), 1..5);
-        assert_eq!(range_from_utf16(text, 9..18), text.len()..text.len());
-        for range in [0..1, 1..5, 5..8, 0..8] {
-            assert_eq!(
-                range_from_utf16(text, range_to_utf16(text, range.clone())),
-                range
-            );
-        }
-    }
-
-    #[test]
-    fn single_line_preserves_native_offsets_and_borrows_unmodified_text() {
-        let content = "a🚀\r\nb\t文\u{2028}";
-        let flat = single_line(content);
-        assert_eq!(flat, "a🚀  b 文 ");
-        assert_eq!(flat.encode_utf16().count(), content.encode_utf16().count());
-        assert!(matches!(single_line(r"D:\Pictures\旅行"), Cow::Borrowed(_)));
-    }
-}

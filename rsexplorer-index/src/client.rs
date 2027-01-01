@@ -6,7 +6,6 @@
 use crate::proto::{self, FRAME_HITS, FRAME_JSON, Hit, Message, Request, SearchRequest, Status};
 use crate::wanted::Test;
 use crate::{names, win};
-use std::borrow::Cow;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read};
 use std::os::windows::fs::OpenOptionsExt;
@@ -17,9 +16,6 @@ use windows::Win32::Foundation::{ERROR_CANCELLED, ERROR_PIPE_BUSY};
 use windows::Win32::Storage::FileSystem::{FILE_SHARE_NONE, SECURITY_IDENTIFICATION};
 
 mod folders;
-#[cfg(test)]
-#[cfg(feature = "service")]
-mod tests;
 
 pub use folders::Folders;
 
@@ -53,24 +49,8 @@ pub trait Source {
 }
 
 /// The index that the service keeps.
-#[derive(Debug, Clone)]
-pub struct Index {
-    pipe: Cow<'static, str>,
-    /// An account that may own the pipe besides the system's own, for a pipe that a test serves.
-    owner: Option<String>,
-    /// How long the service may say nothing before it is given up on.
-    patience: Duration,
-}
-
-impl Default for Index {
-    fn default() -> Index {
-        Index {
-            pipe: names::PIPE.into(),
-            owner: None,
-            patience: STALL_LIMIT,
-        }
-    }
-}
+#[derive(Debug, Clone, Copy)]
+pub struct Index;
 
 impl Source for Index {
     fn search(&self, folder: &Path, deep: bool, test: &Test, cancel: &AtomicBool, each: &mut dyn FnMut(Hit)) -> Answer {
@@ -80,17 +60,6 @@ impl Source for Index {
 }
 
 impl Index {
-    /// The index behind the pipe called `name`, which this user serves.
-    #[cfg(any(all(test, feature = "service"), feature = "any-pipe"))]
-    #[must_use]
-    pub fn at(name: &str) -> Index {
-        Index {
-            pipe: format!(r"\\.\pipe\{name}").into(),
-            owner: win::current_user_sid().ok(),
-            patience: STALL_LIMIT,
-        }
-    }
-
     /// How far the index has come.
     ///
     /// # Errors
@@ -98,10 +67,16 @@ impl Index {
     /// `NotFound` when the service isn't running, `PermissionDenied` when this user may not ask it or when something
     /// else answers in its name, and any other error from the pipe.
     pub fn status(&self) -> io::Result<Status> {
-        let mut pipe = self.connect()?;
+        let mut pipe = connect()?;
         proto::write_request(&mut pipe, &Request::Status)?;
         let never = AtomicBool::new(false);
-        match answer(&mut self.patient(&mut pipe, &never), &mut |_| {})? {
+        match answer(
+            &mut Patient {
+                pipe: &mut pipe,
+                cancel: &never,
+            },
+            &mut |_| {},
+        )? {
             (Message::Status(status), _) => Ok(status),
             _ => Err(unexpected()),
         }
@@ -114,10 +89,16 @@ impl Index {
     ///
     /// As [`Index::status`], and when the service can't keep the choice.
     pub fn switch(&self, on: bool) -> io::Result<()> {
-        let mut pipe = self.connect()?;
+        let mut pipe = connect()?;
         proto::write_request(&mut pipe, &Request::Switch(on))?;
         let never = AtomicBool::new(false);
-        match answer(&mut self.patient(&mut pipe, &never), &mut |_| {})? {
+        match answer(
+            &mut Patient {
+                pipe: &mut pipe,
+                cancel: &never,
+            },
+            &mut |_| {},
+        )? {
             (Message::Switched, _) => Ok(()),
             (Message::Elsewhere(why), _) => Err(io::Error::other(why)),
             _ => Err(unexpected()),
@@ -151,15 +132,21 @@ impl Index {
         });
         let mut last = (0, Instant::now());
         loop {
-            let mut pipe = self.connect()?;
+            let mut pipe = connect()?;
             proto::write_request(&mut pipe, &request)?;
-            match answer(&mut self.patient(&mut pipe, cancel), each)? {
+            match answer(
+                &mut Patient {
+                    pipe: &mut pipe,
+                    cancel,
+                },
+                each,
+            )? {
                 (Message::Done { count }, sent) if count == sent => return Ok(Answer::Complete),
                 (Message::Elsewhere(why), _) => return Ok(Answer::Elsewhere(why)),
                 (Message::Reading { done, .. }, 0) => {
                     if done != last.0 {
                         last = (done, Instant::now());
-                    } else if last.1.elapsed() > self.patience {
+                    } else if last.1.elapsed() > STALL_LIMIT {
                         return Ok(Answer::Elsewhere("the drive takes too long to read".into()));
                     }
                 }
@@ -171,48 +158,40 @@ impl Index {
             }
         }
     }
+}
 
-    fn patient<'a>(&self, pipe: &'a mut File, cancel: &'a AtomicBool) -> Patient<'a> {
-        Patient {
-            pipe,
-            cancel,
-            patience: self.patience,
-        }
-    }
-
-    /// Opens the service's pipe, refusing any server that can't be trusted. A program running as a user could create
-    /// a pipe and make up answers, though not under this name, which only the system can take.
-    ///
-    /// # Errors
-    ///
-    /// As [`Index::status`].
-    fn connect(&self) -> io::Result<File> {
-        let mut tries = 0;
-        loop {
-            // Identification level only. The service can see who is asking but can't act as them.
-            let opened = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .share_mode(FILE_SHARE_NONE.0)
-                .security_qos_flags(SECURITY_IDENTIFICATION.0)
-                .open(&*self.pipe);
-            match opened {
-                Ok(pipe) => {
-                    let owner = win::owner_of(&pipe)?;
-                    if owner == SYSTEM || owner == ADMINISTRATORS || Some(&owner) == self.owner.as_ref() {
-                        return Ok(pipe);
-                    }
-                    return Err(io::Error::new(
-                        io::ErrorKind::PermissionDenied,
-                        "something else answers in the service's name",
-                    ));
+/// Opens the service's pipe, refusing any server that can't be trusted. A program running as a user could create
+/// a pipe and make up answers, though not under this name, which only the system can take.
+///
+/// # Errors
+///
+/// As [`Index::status`].
+fn connect() -> io::Result<File> {
+    let mut tries = 0;
+    loop {
+        // Identification level only. The service can see who is asking but can't act as them.
+        let opened = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(FILE_SHARE_NONE.0)
+            .security_qos_flags(SECURITY_IDENTIFICATION.0)
+            .open(names::PIPE);
+        match opened {
+            Ok(pipe) => {
+                let owner = win::owner_of(&pipe)?;
+                if owner == SYSTEM || owner == ADMINISTRATORS {
+                    return Ok(pipe);
                 }
-                Err(e) if tries < 4 && e.raw_os_error() == Some(ERROR_PIPE_BUSY.0.cast_signed()) => {
-                    tries += 1;
-                    win::wait_for_pipe(&self.pipe, 500);
-                }
-                Err(e) => return Err(e),
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "something else answers in the service's name",
+                ));
             }
+            Err(e) if tries < 4 && e.raw_os_error() == Some(ERROR_PIPE_BUSY.0.cast_signed()) => {
+                tries += 1;
+                win::wait_for_pipe(names::PIPE, 500);
+            }
+            Err(e) => return Err(e),
         }
     }
 }
@@ -257,7 +236,6 @@ fn answer(pipe: &mut impl Read, each: &mut dyn FnMut(Hit)) -> io::Result<(Messag
 struct Patient<'a> {
     pipe: &'a mut File,
     cancel: &'a AtomicBool,
-    patience: Duration,
 }
 
 impl Read for Patient<'_> {
@@ -273,7 +251,7 @@ impl Read for Patient<'_> {
             if win::pipe_available(self.pipe).map_or(true, |bytes| bytes > 0) {
                 return self.pipe.read(buf);
             }
-            if started.elapsed() > self.patience {
+            if started.elapsed() > STALL_LIMIT {
                 return Err(io::ErrorKind::TimedOut.into());
             }
             std::thread::sleep(pause);

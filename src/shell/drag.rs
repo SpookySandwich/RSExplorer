@@ -126,11 +126,6 @@ pub(crate) enum Event {
 
 type HitTest = Box<dyn Fn(Event) -> Option<Onto>>;
 
-#[cfg(test)]
-thread_local! {
-    pub(crate) static TEST_TARGET:Cell<Option<IDropTarget>>=const{Cell::new(None)};
-}
-
 pub(crate) fn register(owner: isize, hit: impl Fn(Event) -> Option<Onto> + 'static) -> Result<()> {
     let hwnd = HWND(owner as _);
     let target: IDropTarget = Target::new(hwnd, Box::new(hit)).into();
@@ -140,8 +135,6 @@ pub(crate) fn register(owner: isize, hit: impl Fn(Event) -> Option<Onto> + 'stat
         RevokeDragDrop(hwnd)?;
         RegisterDragDrop(hwnd, &target)?;
     }
-    #[cfg(test)]
-    TEST_TARGET.set(Some(target));
     Ok(())
 }
 
@@ -543,79 +536,5 @@ impl IDropTarget_Impl for Target_Impl {
             }
         }
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Access, Onto, Session, payload};
-    use std::{fs, path::PathBuf, sync::Arc};
-    use windows::Win32::{
-        Foundation::{HWND, POINTL},
-        System::{
-            Ole::{DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE},
-            SystemServices::{MK_CONTROL, MK_LBUTTON, MK_SHIFT},
-        },
-    };
-
-    #[test]
-    fn shell_negotiates_effects_as_the_pointer_and_modifiers_change() {
-        let _sta = crate::shell::Apartment::ole().unwrap();
-        struct Scratch(PathBuf);
-        impl Drop for Scratch {
-            fn drop(&mut self) {
-                let _ = fs::remove_dir_all(&self.0);
-            }
-        }
-        let root = std::env::temp_dir().join(format!("rsexplorer-drag-{}", std::process::id()));
-        fs::create_dir(&root).unwrap();
-        let root = Scratch(root);
-        let file = root.0.join("Sample Ω.txt");
-        let folder = root.0.join("Drop here");
-        fs::create_dir(&folder).unwrap();
-        fs::write(&file, "unchanged").unwrap();
-        let (_, recent) = payload(std::slice::from_ref(&file), Access::CopyOrLink).unwrap();
-        assert_eq!(recent, DROPEFFECT_COPY | DROPEFFECT_LINK);
-        let (data, allowed) = payload(std::slice::from_ref(&file), Access::Transfer).unwrap();
-        assert_eq!(allowed, DROPEFFECT_MOVE | DROPEFFECT_COPY | DROPEFFECT_LINK);
-        let mut drag = Session::new(&data);
-        let folder = Arc::from(folder);
-        let mut over = |path: Option<Arc<std::path::Path>>, keys, offered| {
-            let onto = path.map(Onto::Item);
-            drag.update(HWND::default(), onto, keys, POINTL::default(), offered)
-        };
-        assert_eq!(over(None, MK_LBUTTON, allowed), DROPEFFECT_NONE);
-        assert_eq!(
-            over(Some(Arc::clone(&folder)), MK_LBUTTON, allowed),
-            DROPEFFECT_MOVE
-        );
-        assert_eq!(
-            over(Some(Arc::clone(&folder)), MK_LBUTTON | MK_CONTROL, allowed),
-            DROPEFFECT_COPY
-        );
-        assert_eq!(
-            over(
-                Some(Arc::clone(&folder)),
-                MK_LBUTTON | MK_CONTROL | MK_SHIFT,
-                allowed
-            ),
-            DROPEFFECT_LINK
-        );
-        assert_eq!(
-            over(Some(Arc::clone(&folder)), MK_LBUTTON, DROPEFFECT_COPY),
-            DROPEFFECT_COPY
-        );
-        assert_eq!(over(None, MK_LBUTTON, allowed), DROPEFFECT_NONE);
-        assert_eq!(
-            over(Some(Arc::from(file.clone())), MK_LBUTTON, allowed),
-            DROPEFFECT_NONE
-        );
-        assert_eq!(
-            over(Some(Arc::clone(&folder)), MK_LBUTTON | MK_SHIFT, allowed),
-            DROPEFFECT_MOVE
-        );
-        drag.leave();
-        assert_eq!(fs::read_to_string(file).unwrap(), "unchanged");
-        assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
     }
 }

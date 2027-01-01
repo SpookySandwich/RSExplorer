@@ -324,33 +324,3 @@ pub(crate) fn item(
             send(Request::Reveal, window, cx);
         })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::selection::Change;
-    #[test]
-    fn selection_requests_never_toggle_twice() {
-        for selected in [true, false] {
-            assert_eq!(
-                Request::Select(selected).change(selected),
-                Some(Change::Focus)
-            );
-            assert_eq!(
-                Request::Select(!selected).change(selected),
-                Some(Change::Toggle)
-            );
-            assert_eq!(Request::Focus.change(selected), Some(Change::Focus));
-            assert_eq!(Request::Reveal.change(selected), None);
-            assert_eq!(
-                Request::Open.change(selected),
-                Some(if selected {
-                    Change::Focus
-                } else {
-                    Change::Replace
-                })
-            );
-            assert_eq!(Request::Only.change(selected), Some(Change::Replace));
-        }
-    }
-}

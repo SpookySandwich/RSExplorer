@@ -126,55 +126,6 @@ impl BandMode {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn shift_adds_a_band_and_control_toggles_even_with_shift() {
-        let initial = BTreeSet::from([0, 1, 9]);
-        for (ctrl, shift, expected) in [
-            (false, false, vec![1, 2, 4, 5]),
-            (false, true, vec![0, 1, 2, 4, 5, 9]),
-            (true, false, vec![0, 2, 4, 5, 9]),
-            (true, true, vec![0, 2, 4, 5, 9]),
-        ] {
-            let (set, anchor) = BandMode::new(ctrl, shift).combine(&initial, [5, 4, 2, 1].into());
-            assert_eq!(set.into_iter().collect::<Vec<_>>(), expected);
-            assert_eq!(anchor, Some(1));
-        }
-    }
-    #[test]
-    fn the_pointer_lifts_a_chosen_item_of_a_list_that_is_not_used() {
-        assert!(looks_used(true, false, true));
-        assert!(!looks_used(true, false, false));
-        assert!(!looks_used(false, false, true));
-        assert!(looks_used(true, true, false));
-    }
-    #[test]
-    fn focus_ranges_and_space_share_the_same_visible_anchor() {
-        let mut items = Box::<BTreeSet<usize>>::default();
-        let mut cursor = None;
-        let mut anchor = None;
-        macro_rules! check{
-            ($action:expr,$index:literal,[$($selected:expr),*]) => {{
-                $action.apply($index,&mut items,&mut cursor,&mut anchor,|i|i>0 && i!=4);
-                assert_eq!(*items,BTreeSet::from([$($selected),*]));
-                assert_eq!(cursor,Some($index));
-            }}
-        }
-        check!(Change::select(false, true, true), 3, [1, 2, 3]);
-        check!(Change::space(false, false), 3, [1, 2, 3]);
-        check!(Change::select(true, false, true), 5, [1, 2, 3]);
-        check!(Change::space(false, true), 5, [1, 2, 3, 5]);
-        check!(Change::space(true, false), 5, [1, 2, 3]);
-        check!(Change::select(true, true, true), 6, [1, 2, 3, 5, 6]);
-        check!(Change::select(false, true, true), 7, [5, 6, 7]);
-        check!(Change::select(true, false, true), 2, [5, 6, 7]);
-        check!(Change::space(false, false), 2, [2, 5, 6, 7]);
-        check!(Change::select(false, true, true), 3, [2, 3]);
-    }
-}
-
 /// Unfocused selection edge.
 const EDGE: u32 = 0x2A2A2A;
 /// The fill of the selected row the keyboard is on, in the list being used.

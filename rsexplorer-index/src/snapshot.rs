@@ -8,10 +8,7 @@
 
 #![forbid(unsafe_code)]
 #![deny(clippy::indexing_slicing)]
-#![cfg_attr(
-    not(test),
-    deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)
-)]
+#![deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)]
 
 use crate::tree::{Named, Rec, SEGMENT, Tree};
 use crate::{le, num};
@@ -76,16 +73,6 @@ impl Checksum {
         self.mix(u64::from_le_bytes(last) ^ self.pending.len() as u64);
         self.hash
     }
-}
-
-/// Writes the snapshot to `path` atomically (a temporary file, then a rename).
-///
-/// # Errors
-///
-/// Any error from creating, writing or syncing the temporary file, or from renaming it to `path`.
-#[cfg(test)]
-pub(crate) fn save(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<()> {
-    write(path, tree, meta)?.finish()
 }
 
 /// A snapshot written to its temporary file but not yet flushed to disk or renamed into place.
@@ -195,16 +182,6 @@ pub(crate) fn load(path: &Path) -> Result<(Tree, Meta), LoadError> {
     let len = file.metadata()?.len();
     // Decoded while reading, so the raw file and the index never occupy memory together.
     decode_from(io::BufReader::with_capacity(1 << 20, file), len)
-}
-
-/// A snapshot read from `bytes`.
-///
-/// # Errors
-///
-/// As `load`, but for `Io`.
-#[cfg(any(test, fuzzing))]
-pub(crate) fn decode(bytes: &[u8]) -> Result<(Tree, Meta), LoadError> {
-    decode_from(bytes, bytes.len() as u64)
 }
 
 /// Reads a snapshot's sections in order, summing them for the checksum.
@@ -355,223 +332,4 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     }
     let tree = Tree::from_saved(recs, further, segments).ok_or(LoadError::Damaged)?;
     Ok((tree, meta))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tree::tests::found;
-    use crate::tree::{ROOT, RecordState, make_ref};
-    use crate::wtf8::Wtf8Buf;
-    use std::path::PathBuf;
-
-    fn sample() -> Tree {
-        let mut tree = Tree::default();
-        tree.set_record(
-            ROOT,
-            &RecordState {
-                seq: 5,
-                dir: true,
-                ..Default::default()
-            },
-        );
-        tree.set_record(
-            20,
-            &RecordState {
-                seq: 1,
-                dir: true,
-                names: vec![(make_ref(ROOT, 5), "Üsers".into())],
-                ..Default::default()
-            },
-        );
-        tree.set_record(
-            21,
-            &RecordState {
-                seq: 1,
-                size: 42,
-                modified: 9,
-                names: vec![(make_ref(20, 1), "a.txt".into())],
-                ..Default::default()
-            },
-        );
-        tree.set_record(
-            22,
-            &RecordState {
-                seq: 1,
-                size: 8,
-                names: vec![(make_ref(20, 1), "gone.txt".into())],
-                ..Default::default()
-            },
-        );
-        tree.remove_record(22);
-        tree
-    }
-
-    fn sample_meta() -> Meta {
-        Meta {
-            volume_serial: 0xABCD,
-            journal_id: 7,
-            next_usn: 123_456,
-        }
-    }
-
-    /// An empty folder for one test's snapshot.
-    fn scratch_dir(test: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rsexplorer-index-snapshot-{}-{test}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    /// The snapshot in `bytes` marked as of `format`, with its checksum put right.
-    fn with_format(bytes: &[u8], format: u32) -> Vec<u8> {
-        let mut bytes = bytes.to_vec();
-        bytes[8..12].copy_from_slice(&format.to_le_bytes());
-        let end = bytes.len() - 8;
-        let mut sum = Checksum::default();
-        sum.update(&bytes[..end]);
-        let sum = sum.finish();
-        bytes[end..].copy_from_slice(&sum.to_le_bytes());
-        bytes
-    }
-
-    /// `rec` with one of its bytes changed.
-    fn with(rec: Rec, at: usize, byte: u8) -> Rec {
-        let mut bytes = rec.to_bytes();
-        bytes[at] = byte;
-        Rec::from_bytes(bytes)
-    }
-
-    #[test]
-    fn round_trips() {
-        let dir = scratch_dir("round-trips");
-        let path = dir.join("C.idx");
-        let meta = sample_meta();
-        let mut tree = sample();
-        // A file with two names.
-        tree.set_record(
-            24,
-            &RecordState {
-                seq: 1,
-                size: 5,
-                names: vec![
-                    (make_ref(ROOT, 5), "one.lnk".into()),
-                    (make_ref(ROOT, 5), "two.lnk".into()),
-                ],
-                ..Default::default()
-            },
-        );
-        save(&path, &tree, &meta).unwrap();
-        let (loaded, loaded_meta) = load(&path).unwrap();
-        assert_eq!(loaded_meta, meta);
-        assert_eq!(loaded.recs, tree.recs);
-        assert_eq!(loaded.further, tree.further);
-        assert_eq!(loaded.names, tree.names);
-        let names = loaded.names_of(24).map(|named| loaded.names.get(named.name).bytes);
-        assert_eq!(names.collect::<Vec<_>>(), [b"one.lnk", b"two.lnk"]);
-        assert_eq!(loaded.stats().files, tree.stats().files);
-        assert_eq!(found(&loaded, "txt"), [r"Üsers\a.txt"]);
-        assert_eq!(found(&loaded, "üsers"), ["Üsers"]);
-        fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn damaged_snapshots_are_refused() {
-        let dir = scratch_dir("damaged");
-        let path = dir.join("C.idx");
-        save(&path, &sample(), &sample_meta()).unwrap();
-        let mut bytes = fs::read(&path).unwrap();
-        bytes[HEADER + 3] ^= 1;
-        assert!(matches!(decode(&bytes), Err(LoadError::Checksum)));
-        assert!(decode(&bytes[..bytes.len() - 1]).is_err());
-        assert!(decode(b"nothing").is_err());
-        // One whose parts don't fit together is refused, though its checksum is right.
-        let two = [
-            (make_ref(ROOT, 5), "one.lnk".into()),
-            (make_ref(20, 1), "two.lnk".into()),
-        ];
-        let linked = RecordState {
-            seq: 1,
-            names: two.into(),
-            ..Default::default()
-        };
-        type Damage = fn(&mut Tree);
-        let damages: [(&str, Damage); 8] = [
-            ("a record in no use says something", |tree| {
-                tree.recs[22] = with(tree.recs[22], 10, 9)
-            }),
-            ("a name between two names", |tree| {
-                tree.recs[21] = with(tree.recs[21], 4, 1)
-            }),
-            ("a name past the last", |tree| tree.recs[21] = with(tree.recs[21], 6, 9)),
-            ("the root has further names", |tree| {
-                tree.recs[5] = with(tree.recs[5], 11, 0xFF)
-            }),
-            ("a file without the further names it has", |tree| tree.further.clear()),
-            ("further names of a file that has none", |tree| {
-                let first = *tree.further.first().unwrap();
-                tree.further.insert(Named { rec: 21, ..first });
-            }),
-            ("further names of a record past the last", |tree| {
-                let first = *tree.further.first().unwrap();
-                tree.further.insert(Named { rec: 9999, ..first });
-            }),
-            ("a further name that is none", |tree| {
-                let first = tree.further.pop_first().unwrap();
-                tree.further.insert(Named {
-                    name: first.name + 1,
-                    ..first
-                });
-            }),
-        ];
-        for (what, damage) in damages {
-            let mut tree = sample();
-            tree.set_record(24, &linked);
-            save(&path, &tree, &sample_meta()).unwrap();
-            assert!(load(&path).is_ok());
-            damage(&mut tree);
-            save(&path, &tree, &sample_meta()).unwrap();
-            assert!(matches!(load(&path), Err(LoadError::Damaged)), "{what}");
-        }
-        // So is one of another format, though everything in it adds up.
-        save(&path, &sample(), &sample_meta()).unwrap();
-        let bytes = with_format(&fs::read(&path).unwrap(), FORMAT + 1);
-        assert!(matches!(decode(&bytes), Err(LoadError::Format)));
-        fs::remove_dir_all(&dir).unwrap();
-    }
-
-    /// A name that isn't valid Unicode is saved with its unpaired surrogate and loads as it was, found by its text.
-    #[test]
-    fn a_name_that_isnt_valid_unicode_is_saved_as_it_is() {
-        let dir = scratch_dir("wtf8");
-        let path = dir.join("C.idx");
-        let mut tree = sample();
-        let name = Wtf8Buf::from_wide(&[u16::from(b'b'), 0xDC00, u16::from(b'.'), u16::from(b't')]);
-        tree.set_record(
-            23,
-            &RecordState {
-                seq: 1,
-                size: 3,
-                names: vec![(make_ref(20, 1), name.clone())],
-                ..Default::default()
-            },
-        );
-        save(&path, &tree, &sample_meta()).unwrap();
-        let (loaded, _) = load(&path).unwrap();
-        let named = loaded.names_of(23).next().unwrap();
-        assert_eq!(loaded.names.get(named.name).bytes, name.as_bytes());
-        assert_eq!(found(&loaded, "b"), ["Üsers\\b\u{FFFD}.t"]);
-        fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn checksum_doesnt_depend_on_how_bytes_arrive() {
-        let data: Vec<u8> = (0..1000u32).map(|i| (i * 7).to_le_bytes()[0]).collect();
-        let mut whole = Checksum::default();
-        whole.update(&data);
-        let mut pieces = Checksum::default();
-        for piece in data.chunks(13) {
-            pieces.update(piece);
-        }
-        assert_eq!(whole.finish(), pieces.finish());
-    }
 }

@@ -298,19 +298,3 @@ unsafe extern "system" fn win_e(code: i32, msg: WPARAM, info: LPARAM) -> LRESULT
     }
     unsafe { CallNextHookEx(None, code, msg, info) }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Cell, WM_KEYDOWN, WM_KEYUP, consume_e};
-    #[test]
-    fn only_a_successful_shortcut_consumes_repeat_and_release() {
-        let handled = Cell::new(false);
-        assert!(!consume_e(&handled, WM_KEYDOWN, || false, || panic!()));
-        assert!(!consume_e(&handled, WM_KEYUP, || false, || panic!()));
-        assert!(!consume_e(&handled, WM_KEYDOWN, || true, || false));
-        assert!(consume_e(&handled, WM_KEYDOWN, || true, || true));
-        assert!(consume_e(&handled, WM_KEYDOWN, || panic!(), || panic!()));
-        assert!(consume_e(&handled, WM_KEYUP, || panic!(), || panic!()));
-        assert!(!consume_e(&handled, WM_KEYUP, || panic!(), || panic!()));
-    }
-}

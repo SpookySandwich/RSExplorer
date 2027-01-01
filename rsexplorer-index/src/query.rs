@@ -235,12 +235,6 @@ enum Pattern {
 }
 
 impl Glob {
-    /// Compiles `pattern`, which is in lowercase.
-    #[cfg(test)]
-    fn new(pattern: &str) -> Self {
-        Self::bounded(pattern, usize::MAX)
-    }
-
     /// [`Glob::new`] for a pattern matched against a name, which is at most [`MAX_NAME`] characters, folded to at
     /// most four times as many: one asking for more can never match, and is not walked for every name.
     fn for_name(pattern: &str) -> Self {
@@ -312,21 +306,8 @@ fn tokens(pattern: &str) -> Vec<Token<char>> {
     tokens
 }
 
-/// Counts one comparison of the glob matchers, for the tests that hold them to a bound.
-fn step() {
-    #[cfg(test)]
-    STEPS.with(|steps| steps.set(steps.get() + 1));
-}
-
-#[cfg(test)]
-thread_local! {
-    /// The comparisons the glob matchers made.
-    static STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
 /// Bytes `c` takes at the start of `rest`, if it's there.
 fn literal(c: char, rest: &[u8]) -> Option<usize> {
-    step();
     if c.is_ascii() {
         (rest.first()?.to_ascii_lowercase() == c as u8).then_some(1)
     } else {
@@ -338,7 +319,6 @@ fn literal(c: char, rest: &[u8]) -> Option<usize> {
 
 /// Bytes `c` takes at the end of `text`, if it's there.
 fn literal_back(c: char, text: &[u8]) -> Option<usize> {
-    step();
     if c.is_ascii() {
         (text.last()?.to_ascii_lowercase() == c as u8).then_some(1)
     } else {
@@ -439,48 +419,6 @@ fn glob(pattern: &[Token<char>], text: &[u8]) -> bool {
     true
 }
 
-/// The classic wildcard walk, kept as what [`glob`] is checked against: it backtracks only to the last star, and
-/// is never worse than the product of the lengths.
-#[cfg(test)]
-fn glob_walk(pattern: &[Token<char>], text: &[u8]) -> bool {
-    let (mut p, mut t) = (0, 0);
-    let mut star: Option<(usize, usize)> = None;
-    while t < text.len() {
-        step();
-        match pattern.get(p) {
-            Some(Token::Star) => {
-                star = Some((p, t));
-                p += 1;
-                continue;
-            }
-            Some(Token::One) => {
-                p += 1;
-                t += char_width(text[t]);
-                continue;
-            }
-            Some(&Token::Lit(c)) => {
-                if let Some(n) = literal(c, &text[t..]) {
-                    p += 1;
-                    t += n;
-                    continue;
-                }
-            }
-            None => {}
-        }
-        match star {
-            // Let the last star swallow one more character and try again from there.
-            Some((sp, st)) => {
-                let st = st + char_width(text[st]);
-                star = Some((sp, st));
-                p = sp + 1;
-                t = st;
-            }
-            None => return false,
-        }
-    }
-    pattern[p..].iter().all(|t| matches!(t, Token::Star))
-}
-
 /// Whether `hay` contains `needle` (lowercase), ignoring ASCII case.
 fn contains_ascii(hay: &[u8], needle: &[u8]) -> bool {
     let Some((&first, rest)) = needle.split_first() else {
@@ -509,6 +447,3 @@ fn contains_ascii(hay: &[u8], needle: &[u8]) -> bool {
     }
     false
 }
-
-#[cfg(test)]
-pub(crate) mod tests;

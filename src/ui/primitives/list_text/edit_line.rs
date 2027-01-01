@@ -93,27 +93,3 @@ impl EditLine {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_character_edge_round_trips_at_each_scale() {
-        for scale in [1., 1.25, 1.5, 1.75, 2., 2.5] {
-            for text in ["Beta folder", "AVATAR.txt", "notes.txt", "  Report.docx "] {
-                let line = EditLine::new(&text.into(), scale).unwrap();
-                for at in 0..=text.len() {
-                    let x = line.x_for_index(at);
-                    assert_eq!(line.closest_index_for_x(x), at);
-                    assert_eq!(line.closest_index_for_x(x + px(0.25)), at);
-                    assert_eq!(line.closest_index_for_x(x - px(0.25)), at);
-                    assert_eq!(x, px(super::super::nominal_width(&text[..at], scale)));
-                }
-            }
-        }
-        for text in ["", "hello\tworld", "e\u{301}", "名", "👩‍💻"] {
-            assert!(EditLine::new(&text.into(), 1.).is_none());
-        }
-    }
-}

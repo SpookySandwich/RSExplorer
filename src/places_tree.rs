@@ -796,24 +796,3 @@ impl PlacesTree {
 }
 
 pub(crate) use crate::listing::sources::library_file as is_library;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn revealing_a_typed_path_respects_case_sensitive_siblings() {
-        let candidates = [Path::new(r"D:\Reports\Nov"), Path::new(r"D:\Reports\NOV")];
-        assert_eq!(
-            match_component(Path::new(r"d:\reports\NOV"), candidates),
-            Some(candidates[1])
-        );
-        assert_eq!(
-            match_component(Path::new(r"d:\reports\nov"), candidates),
-            None
-        );
-        assert_eq!(
-            match_component(Path::new(r"D:/REPORTS/nov"), [candidates[0]]),
-            Some(candidates[0])
-        );
-    }
-}

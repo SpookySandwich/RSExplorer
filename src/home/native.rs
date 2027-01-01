@@ -30,10 +30,6 @@ impl crate::page::source::Data for HomeContents {
     }
 
     fn known_icons(quick: &Self::Input, cx: &mut gpui::App) -> Option<(IconSize, FirstIcons)> {
-        #[cfg(feature = "comparison")]
-        if std::env::var_os("RSEXPLORER_COMPARE_COLLECTION").is_some() {
-            return None;
-        }
         // contents() reads this same immutable set of pins. Their provider
         // names and the rest of Home can be looked up while artwork loads.
         let pins = quick.ready()?;
@@ -60,46 +56,6 @@ impl crate::page::source::Data for HomeContents {
         cancel: &AtomicBool,
         preview: Option<futures_channel::oneshot::Sender<Self>>,
     ) -> Result<Self, String> {
-        #[cfg(feature = "comparison")]
-        if let Some((root, rows)) = crate::page::source::fixture(cancel)? {
-            let (mut pins, files): (Vec<_>, Vec<_>) = rows
-                .into_iter()
-                .map(|e| HomeItem {
-                    name: e.name().to_string().into(),
-                    place: e.path.clone(),
-                    detail: if e.is_dir {
-                        tr(Text::StoredLocally).into()
-                    } else {
-                        root.display().to_string().into()
-                    },
-                    account: Default::default(),
-                    activity: Default::default(),
-                    accessed: e.modified,
-                    access_label: Default::default(),
-                    modified: e.modified,
-                    bytes: e.size,
-                    kind: e.kind.to_string().into(),
-                    pinned: e.is_dir,
-                    shared: false,
-                    status: None,
-                })
-                .partition(|item| item.pinned);
-            if crate::shell::capture::made_up() {
-                pins.extend(quick.read().iter().map(|pin| HomeItem {
-                    name: pin.label.clone().into(),
-                    detail: tr(Text::StoredLocally).into(),
-                    place: pin.path.clone(),
-                    kind: tr(Text::FileFolder).into(),
-                    pinned: true,
-                    ..HomeItem::default()
-                }));
-            }
-            let pins = publish_pins(pins, preview);
-            return Ok(Self {
-                pins,
-                files: files.into(),
-            });
-        }
         contents(&quick, cancel, preview)
     }
 }

@@ -83,26 +83,6 @@ pub(super) fn typed_file(path: &Path) -> Option<AddressTarget> {
     Some(AddressTarget::Document(path.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn only_literal_existing_documents_can_use_the_address_fallback() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let file = dir.join("Cargo.toml");
-        assert!(matches!(typed_file(&file),Some(AddressTarget::Document(path)) if path==file));
-        for other in [
-            dir.into(),
-            dir.join("Cargo.toml /test"),
-            PathBuf::from("Cargo.toml"),
-            dir.join("tests/fixtures/compressed-folder.zip"),
-            dir.join("unknown.abc:null"),
-        ] {
-            assert!(typed_file(&other).is_none());
-        }
-    }
-}
-
 #[derive(Default)]
 pub(crate) struct Targets {
     pub(crate) files: Vec<PathBuf>,

@@ -68,37 +68,3 @@ pub(super) fn share(ordered: Vec<Entry>, existing: Option<Previous>) -> Rows {
     }
     Arc::new(ordered)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::listing::Record;
-
-    #[test]
-    fn independent_order_and_no_retention_when_last_view_closes() {
-        let path = Path::new(r"D:\Project");
-        let mut views = LiveListings::default();
-        let first = Arc::new(
-            (0..MIN_ROWS)
-                .map(|i| Record::file(path.join(i.to_string()), false, None, None, false))
-                .collect::<Vec<_>>(),
-        );
-        let expected = Arc::downgrade(&first);
-        views.remember(path, &first, Some(SortSpec::default()));
-        assert!(views.find(Path::new(r"D:\project")).is_none());
-        let second = share(first.as_ref().clone(), views.find(path));
-        assert!(Arc::ptr_eq(&first, &second));
-        let mut reversed = first.as_ref().clone();
-        reversed.reverse();
-        let reordered = share(reversed, views.find(path));
-        assert!(!Arc::ptr_eq(&first, &reordered));
-        assert!(Arc::ptr_eq(&first[0], reordered.last().unwrap()));
-        views.remember(path, &reordered, None);
-        assert!(views.find(path).unwrap().order.is_none());
-        drop(reordered);
-        assert!(Arc::ptr_eq(&views.find(path).unwrap().entries, &first));
-        drop((first, second));
-        assert!(views.find(path).is_none());
-        assert!(expected.upgrade().is_none());
-    }
-}

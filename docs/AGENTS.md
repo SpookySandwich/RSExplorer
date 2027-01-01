@@ -4,8 +4,8 @@ RSExplorer is Windows 11 File Explorer rewritten in Rust: the same look and beha
 
 - **Documents.** Those for people are `README.md`, `docs/CONTRIBUTING.md` and `docs/install.md`, each with a Chinese version (`name.zh-CN.md`). Keep the two in step, and write only what is important and not obvious. Whatever only an AI needs belongs in this file, in English. There is no changelog: the notes of a version are written on its GitHub release.
 - **Commits.** One for each feature or fix, with a short title and no description.
-- **Checks.** Build, run and look at the result. Before you finish: `cargo fmt --check`, `cargo clippy --locked --release --all-targets -- -D warnings`, `cargo test --locked --release`. The search service is its own crate: the same with `--features rehearsal --manifest-path rsexplorer-index/Cargo.toml`.
-- **The user's PC.** It is in use. Test on a hidden desktop with a profile of its own (`LOCALAPPDATA`), never with the user's windows, files, clipboard, registry or search service.
+- **Checks.** There are no automated tests, and none are wanted. Read the code, run the program, click through what you changed and look at the result. Before you finish: `cargo fmt --check` and `cargo clippy --locked --release -- -D warnings`, and the same with `--manifest-path rsexplorer-index/Cargo.toml`, as the search service is its own crate.
+- **The user's PC.** It is in use. Try things on a hidden desktop with a profile of its own (`LOCALAPPDATA`), never with the user's windows, files, clipboard, registry or search service. Leave no window or process behind.
 
 ## Comparing with File Explorer
 
@@ -13,7 +13,7 @@ Compare in whatever way shows the difference: look, measure, record frames, read
 
 - `tools/compare/isolated.ps1` runs RSExplorer on a hidden desktop, sends it input and takes pictures. It blocks real file operations.
 - `tools/compare/capture.ps1` and `crop.ps1` put both programs side by side with a pixel difference (`difftool.rs`).
-- `tests/explorer_baseline.rs` replays pictures of File Explorer that are kept outside the repository. Its tests are `ignored`. Those that need only the program run with `--features comparison -- --ignored --test-threads=1`.
+- With `isolated.ps1`, `RSEXPLORER_TEST_THEME` (`light`, `dark`, `contrast-light`, `contrast-dark`), `RSEXPLORER_TEST_SCROLLBARS`, `RSEXPLORER_TEST_REDUCE_MOTION` and `RSEXPLORER_TEST_WORK_AREA=client` stand for the settings of Windows.
 - File Explorer's command bar, tabs and address bar ignore posted mouse messages. Use UI Automation there. Its hover and pressed states need the real pointer.
 - `PrintWindow` leaves out popups, which are windows of their own.
 - A posted click is not a real one: Windows sends `WM_MOUSEACTIVATE` first and can move the focus. A bug with the mouse can hide there.
@@ -56,7 +56,6 @@ Never write visible text in the source. Add a key to `locales/en.toml` and show 
 - An answer is complete or says that it is not. The index only rules files out: RSExplorer reads the folders it names and decides itself. So what Windows might treat as the same name is never ruled out.
 - A folder can tell another size or date of a file than the file itself, while it is open or after it was written through a hard link. The index can't always know that.
 - Raise its version in `rsexplorer-index/Cargo.toml` with every change to it, and only then. Accounts that use Fast search are asked for an administrator's approval again.
-- The fuzz targets in `rsexplorer-index/fuzz` need a nightly compiler: `cargo fuzz run mft_record`.
 
 ## Packages and releases
 

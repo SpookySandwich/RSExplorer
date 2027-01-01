@@ -77,13 +77,3 @@ pub(super) fn find(bands: &[Band], name: &str, region: &HSTRING) -> Option<usize
             }
     })
 }
-
-/// Whether each bound sorts after the one before it.
-#[cfg(test)]
-pub(super) fn in_order(region: &HSTRING) -> bool {
-    let bounds: Vec<_> = of(region)
-        .iter()
-        .flat_map(|band| [band.from, band.to].map(NaturalName::new))
-        .collect();
-    bounds.is_sorted_by(|a, b| a.cmp_in(b, region).is_le())
-}

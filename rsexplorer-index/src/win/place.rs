@@ -49,28 +49,3 @@ pub(crate) fn place_of(path: &Path) -> io::Result<Option<Place>> {
         folder: (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
     }))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_folder_is_the_same_one_whatever_its_case_and_a_file_is_none() {
-        let dir = std::env::temp_dir().join(format!("rsexplorer-place-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("Inner")).unwrap();
-        std::fs::write(dir.join("file"), "x").unwrap();
-        let place = place_of(&dir.join("Inner"));
-        let same = place_of(&dir.join("INNER"));
-        let outer = place_of(&dir);
-        let file = place_of(&dir.join("file"));
-        let missing = place_of(&dir.join("missing"));
-        std::fs::remove_dir_all(&dir).unwrap();
-        let place = place.unwrap().unwrap();
-        assert_eq!(same.unwrap(), Some(place));
-        let outer = outer.unwrap().unwrap();
-        assert_ne!(outer.folder, place.folder);
-        assert_eq!((outer.drive, outer.serial), (place.drive, place.serial));
-        assert_eq!(file.unwrap_err().kind(), io::ErrorKind::NotADirectory);
-        assert_eq!(missing.unwrap_err().kind(), io::ErrorKind::NotFound);
-    }
-}

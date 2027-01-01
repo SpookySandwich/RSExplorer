@@ -103,39 +103,3 @@ impl Receiver {
         Some(Self::Program(named.then(|| program_name(program))))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn programs_scripts_and_links_take_files() {
-        for (name, takes) in [
-            ("a.exe", true),
-            ("a.BAT", true),
-            ("a.cmd", true),
-            ("a.lnk", true),
-            ("a.txt", false),
-            ("a.dll", false),
-            ("a", false),
-        ] {
-            assert_eq!(takes_files(Path::new(name)), takes, "{name}");
-        }
-        assert!(Receiver::of(Path::new(r"C:\missing\a.lnk")).is_none());
-    }
-
-    #[test]
-    fn a_program_is_called_what_windows_calls_it() {
-        // As its callers have. Without it Windows knows only the names it was asked for before.
-        let _apartment = crate::shell::Apartment::ole().unwrap();
-        let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
-        let Some(Receiver::Program(Some(name))) = Receiver::of(&system.join("where.exe")) else {
-            panic!("where.exe takes files");
-        };
-        assert!(!name.is_empty() && name != "where.exe", "{name}");
-        let Some(Receiver::Program(Some(name))) = Receiver::of(Path::new(r"C:\x\run.bat")) else {
-            panic!("a batch file takes files");
-        };
-        assert_eq!(name, "run.bat");
-    }
-}

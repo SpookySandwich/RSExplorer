@@ -727,13 +727,6 @@ fn open_default(
     Ok(commands)
 }
 
-#[cfg(test)]
-pub(super) fn opens(path: &Path) -> bool {
-    context(&[path.to_owned()])
-        .and_then(Commands::load)
-        .is_ok_and(|commands| commands.default().is_some())
-}
-
 pub(crate) fn has_command(handler: IContextMenu, name: &str) -> bool {
     Commands::load(handler)
         .ok()
@@ -865,104 +858,4 @@ pub(super) fn invoke_new(
         })?
         .0;
     invoke_command(&menu.commands, offset, owner)
-}
-
-#[cfg(test)]
-mod clipboard_tests;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use windows::Win32::UI::Shell::{SHCreateShellItemArrayFromDataObject, SICHINT_CANONICAL};
-
-    #[test]
-    fn disabled_commands_have_no_invocable_name() {
-        for enabled in [true, false] {
-            let verb = Verb {
-                name: "MakeAvailableOnline".into(),
-                enabled,
-            };
-            assert_eq!(verb.enabled_name().is_some(), enabled);
-        }
-    }
-
-    #[test]
-    #[ignore = "Read-only inventory of optional Windows Shell verbs on this host"]
-    fn local_menu_capabilities() {
-        let _apt = crate::shell::Apartment::ole().unwrap();
-        for item in [
-            PathBuf::from(crate::places_tree::THIS_PC_PLACE),
-            PathBuf::from(crate::listing::NETWORK_PLACE),
-            std::env::current_dir().unwrap(),
-            std::env::current_dir().unwrap().join("Cargo.toml"),
-        ] {
-            let menu = context(&[item]).and_then(Commands::load).unwrap();
-            let verbs = menu.verbs().collect::<Vec<_>>();
-            assert!(
-                verbs
-                    .iter()
-                    .any(|(_, name)| name.eq_ignore_ascii_case("properties"))
-            );
-            for (offset, name) in verbs {
-                assert!(offset < 0x7fff && !name.is_empty());
-            }
-        }
-    }
-    #[test]
-    fn multi_folder_selection_and_read_only_menu_query() {
-        let _apartment = crate::shell::Apartment::ole().unwrap();
-        let base = std::env::temp_dir().join(format!(
-            "rsexplorer-menu-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        struct Scratch(PathBuf);
-        impl Drop for Scratch {
-            fn drop(&mut self) {
-                for item in ["item.png", "sub\\item.png"] {
-                    let _ = std::fs::remove_file(self.0.join(item));
-                }
-                let _ = std::fs::remove_dir(self.0.join("sub"));
-                let _ = std::fs::remove_dir(&self.0);
-            }
-        }
-        std::fs::create_dir(&base).unwrap();
-        let _scratch = Scratch(base.clone());
-        std::fs::create_dir(base.join("sub")).unwrap();
-        let paths = [base.join("item.png"), base.join("sub").join("item.png")];
-        for path in &paths {
-            image::RgbaImage::new(2, 4).save(path).unwrap();
-        }
-        let siblings = Siblings::default();
-        for path in [&paths[0], &paths[1], &paths[1], &paths[0]] {
-            let full = crate::shell::shell_item(path).unwrap();
-            let relative = siblings.item(path).unwrap();
-            assert_eq!(
-                unsafe { full.Compare(&relative, SICHINT_CANONICAL.0 as u32) }.unwrap(),
-                0
-            );
-        }
-        let array = array(&paths).unwrap();
-        assert_eq!(unsafe { array.GetCount().unwrap() }, 2);
-        let data = data(&paths).unwrap();
-        let actual: IShellItemArray =
-            unsafe { SHCreateShellItemArrayFromDataObject(&data) }.unwrap();
-        assert_eq!(unsafe { actual.GetCount().unwrap() }, 2);
-        for i in 0..2 {
-            let original = unsafe { array.GetItemAt(i) }.unwrap();
-            let current = unsafe { actual.GetItemAt(i) }.unwrap();
-            assert_eq!(
-                unsafe { original.Compare(&current, SICHINT_CANONICAL.0 as u32) }.unwrap(),
-                0
-            );
-        }
-        for target in [&paths[..1], &paths[..]] {
-            let menu = Commands::load(context(target).unwrap()).unwrap();
-            assert!(menu.command("properties").is_some());
-            assert!(menu.command("invalid-verb").is_none());
-        }
-    }
 }

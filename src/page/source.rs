@@ -16,24 +16,6 @@ use gpui::{App, AppContext, Context, Entity, Global, WeakEntity};
 use super::shell::{receive, shell_worker};
 use crate::shell_icons::{FirstIcons, IconSize, ShellIcons};
 
-/// The private desktop harness supplies a disposable catalog to exercise
-/// actual shell operations. A missing fixture must never open a real feed.
-#[cfg(feature = "comparison")]
-pub(crate) fn fixture(
-    cancel: &AtomicBool,
-) -> Result<Option<(std::path::PathBuf, Vec<crate::listing::Entry>)>, String> {
-    let Some(root) = std::env::var_os("RSEXPLORER_COMPARE_COLLECTION") else {
-        return Ok(None);
-    };
-    let path = std::path::PathBuf::from(root);
-    if !path.is_absolute() || !path.is_dir() {
-        return Err("Missing comparison folder".into());
-    }
-    let (rows, _) = crate::listing::read_folder(&path, Default::default(), cancel, false, None)
-        .map_err(|e| e.to_string())?;
-    Ok(Some((path, rows)))
-}
-
 pub(crate) trait Data: Default + Send + 'static {
     const KEEP_WHILE_CLOSED: bool;
     const REVALIDATE_AFTER: Duration;

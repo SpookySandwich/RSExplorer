@@ -14,8 +14,6 @@ mod builder;
 mod names;
 mod paths;
 mod search;
-#[cfg(test)]
-pub(crate) mod tests;
 
 pub(crate) use builder::Builder;
 use names::{Known, encode};
@@ -194,12 +192,6 @@ pub(crate) fn split_ref(reference: u64) -> (u64, u16) {
 /// The record number in a file reference, `NONE` for one that no drive has.
 fn number_in(reference: u64) -> u32 {
     u32::try_from(split_ref(reference).0).unwrap_or(NONE)
-}
-
-/// A file reference of record `number` with sequence number `seq`, the inverse of `split_ref`.
-#[cfg(any(test, fuzzing, feature = "rehearsal"))]
-pub(crate) fn make_ref(number: u32, seq: u16) -> u64 {
-    u64::from(number) | (u64::from(seq) << 48)
 }
 
 /// The index of one volume.
@@ -425,18 +417,6 @@ impl Tree {
             })
             .collect();
         self.garbage = 0;
-    }
-
-    /// What each part takes, for the measurements.
-    #[cfg(test)]
-    pub(crate) fn parts(&self) -> String {
-        let mb = |bytes: usize| bytes as f64 / 1_048_576.0;
-        format!(
-            "records {:.1} MB, names {:.1} MB, further names {:.1} MB",
-            mb(self.recs.capacity() * size_of::<Rec>()),
-            mb(self.names.memory()),
-            mb(self.further.len() * FURTHER)
-        )
     }
 
     /// The counts and memory of the tree.

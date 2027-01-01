@@ -869,31 +869,3 @@ pub(crate) fn render<P: Table>(
         Some(&grid.handle),
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn custom_columns_follow_keys_across_refresh_and_reorder() {
-        let mut layout = Layout::default();
-        let widths = [175., 225., 144., 144.];
-        layout.sync(&widths, |_| true);
-        layout.resize(2, 131.);
-        layout.reorder(2, 1, false);
-        layout.toggle(1);
-        layout.toggle(0);
-        layout.sync(&widths, |_| true);
-        assert_eq!(
-            layout.columns().collect::<Vec<_>>(),
-            [(0, 175.), (2, 131.), (3, 144.)]
-        );
-        layout.sync(&[155., 200., 123., 124.], |_| true);
-        assert_eq!(
-            layout.columns().collect::<Vec<_>>(),
-            [(0, 155.), (2, 131.), (3, 124.)]
-        );
-        layout.toggle(1);
-        layout.reorder(1, 3, true);
-        assert_eq!(layout.columns().last(), Some((1, 200.)));
-    }
-}

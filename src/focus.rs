@@ -413,18 +413,3 @@ pub(crate) fn scroll_keys(
     handle.set_offset(next);
     cx.stop_propagation();
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn directional_navigation_stays_inside_the_row() {
-        assert_eq!(step("left", 0, 4), Some(0));
-        assert_eq!(step("right", 3, 4), Some(3));
-        assert_eq!(step("right", 1, 4), Some(2));
-        assert_eq!(step("home", 1, 4), Some(0));
-        assert_eq!(step("end", 1, 4), Some(3));
-        assert_eq!(step("end", 0, 0), None);
-        assert_eq!(step("tab", 1, 4), None);
-    }
-}

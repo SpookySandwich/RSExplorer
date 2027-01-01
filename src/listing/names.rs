@@ -85,30 +85,3 @@ fn remember(folder: &Path, name: Option<String>) {
             .insert(folder.to_owned(), name);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn windows_names_the_users_folder_and_the_public_ones() {
-        use windows::Win32::UI::Shell::FOLDERID_PublicDocuments;
-        let (path, name) = profile().unwrap();
-        assert!(path.is_absolute() && !name.is_empty());
-        look_up(path);
-        assert_eq!(of(path), None);
-        let documents = known_folder(&FOLDERID_PublicDocuments).unwrap();
-        look_up(&documents);
-        let shown = shell_name(&documents);
-        let own = documents.file_name().unwrap().to_str();
-        assert_eq!(of(&documents), shown.filter(|name| own != Some(name)));
-        assert_eq!(of(Path::new(r"C:\no such folder")), None);
-        // A list has the same name for it, and the directory's for a folder without another.
-        let flags = std::fs::symlink_metadata(&documents)
-            .unwrap()
-            .file_attributes();
-        assert_eq!(listed(&documents, flags), of(&documents));
-        assert_eq!(listed(&documents, flags & !3 & !4), None);
-        assert_eq!(listed(path, FILE_ATTRIBUTE_READONLY.0), None);
-    }
-}

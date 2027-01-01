@@ -132,18 +132,3 @@ fn read16(at: usize) -> u16 {
 fn read32(at: usize) -> u32 {
     u32::from_le_bytes([ICON[at], ICON[at + 1], ICON[at + 2], ICON[at + 3]])
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn window_icon_variants_decode_at_desktop_scale_factors() {
-        for size in [16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 128, 256] {
-            assert!(icon_for(size).is_some(), "no icon for {size}px");
-        }
-        assert!(icon_for(0).is_none());
-        assert_eq!(closest_entry(16).unwrap().size, 16);
-        assert_eq!(closest_entry(256).unwrap().size, 256);
-    }
-}

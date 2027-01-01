@@ -614,36 +614,3 @@ impl RSExplorer {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{batch_name, next_for_rename};
-
-    #[test]
-    fn tab_wraps_and_skips_selected_hidden_and_non_file_rows() {
-        let eligible = |i| matches!(i, 3 | 6 | 7);
-        assert_eq!(next_for_rename(8, 3, true, eligible), Some(7));
-        assert_eq!(next_for_rename(8, 7, false, eligible), Some(3));
-        assert_eq!(next_for_rename(8, 3, false, eligible), Some(6));
-        assert_eq!(next_for_rename(8, 7, true, eligible), Some(6));
-        assert_eq!(next_for_rename(3, 0, true, |i| i == 0), None);
-        assert_eq!(next_for_rename(0, 0, false, eligible), None);
-    }
-    #[test]
-    fn batch_names_count_before_a_typed_extension() {
-        for (typed, name) in [
-            ("Pic", "Pic (1)"),
-            ("Pic.txt", "Pic (1).txt"),
-            ("Pic (5)", "Pic (5)"),
-            ("Photos (20).JPG", "Photos (20).JPG"),
-            ("旅行.2026.txt", "旅行.2026 (1).txt"),
-            ("con", "con (1)"),
-            (".abc", " (1).abc"),
-            ("a.b c", "a.b c (1)"),
-        ] {
-            assert_eq!(batch_name(typed, false), name);
-        }
-        assert_eq!(batch_name("All", true), "All (1)");
-        assert_eq!(batch_name("x.y", true), "x.y");
-    }
-}

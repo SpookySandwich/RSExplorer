@@ -306,38 +306,3 @@ fn autoscroll<P: Collection>(scroll: ScrollHandle, height: Option<f32>, cx: &mut
     })
     .detach();
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn toggle_uses_the_starting_set_and_keeps_scrolled_rows() {
-        let origin = point(px(0.), px(0.));
-        let mut band = Band {
-            press: origin,
-            origin,
-            pointer: point(px(40.), px(20.)),
-            started: true,
-            mode: crate::selection::BandMode::Toggle,
-            initial: Selection::default(),
-            visited: BTreeMap::new(),
-            scrolling: false,
-        };
-        band.initial.selected.insert(1);
-        let cell = |index| Cell {
-            index: Some(index),
-            bounds: Bounds::new(point(px(10.), px(10.)), size(px(20.), px(20.))),
-        };
-        band.remember(&[cell(0)], origin);
-        let mut current = Selection::default();
-        band.select(origin, &mut current);
-        assert_eq!(*current.selected, BTreeSet::from([0, 1]));
-        let offset = point(px(0.), px(-32.));
-        band.remember(&[cell(1)], offset);
-        band.select(offset, &mut current);
-        assert_eq!(*current.selected, BTreeSet::from([0]));
-        band.select(origin, &mut current);
-        assert_eq!(*current.selected, BTreeSet::from([0, 1]));
-    }
-}

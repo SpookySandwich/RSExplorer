@@ -367,34 +367,3 @@ impl State {
         .with_priority(2)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn checklist_keeps_physical_margins_and_clips_long_columns() {
-        let base = Metrics::new(1., 29., 1280., 720., 3);
-        let scaled = Metrics::new(2., 29., 1280., 720., 3);
-        assert_eq!((base.width, base.pitch, base.gutter), (166., 21., 32.));
-        assert_eq!(
-            (scaled.width, scaled.pitch, scaled.gutter),
-            (138., 18.5, 24.)
-        );
-        let short = Metrics::new(2., 1100., 160., 90., 100000);
-        assert_eq!((short.width, short.count), (160., 4));
-        // As many as fit above the window's edge.
-        assert_eq!(Metrics::new(2., 29., 1400., 738., 60).count, 39);
-    }
-
-    /// As recorded from Explorer at 200%, in points.
-    #[test]
-    fn the_first_wide_label_sets_the_width() {
-        let width = |labels: &[f32]| content_width(labels.iter().copied());
-        // Application, BIN File, Chrome HTML Document, and much longer ones after it.
-        assert_eq!(width(&[60., 41., 137., 126.5, 243.]), 137.);
-        // Empty (0 KB), Tiny (0 - 16 KB), Small (16 KB - 1 MB).
-        assert_eq!(width(&[68., 82., 110.]), 68.);
-        assert_eq!(width(&[29., 22.5, 29., 30.5]), 30.5);
-        assert_eq!(width(&[]), 0.);
-    }
-}

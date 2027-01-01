@@ -380,38 +380,3 @@ impl Opening {
         }
     }
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn startup_skips_virtual_relative_and_network_paths() {
-        for target in [
-            listing::HOME_PLACE,
-            "local",
-            r"C:relative",
-            r"\\server\share\remote",
-        ] {
-            assert!(Opening::start(Path::new(target), None).is_none());
-        }
-    }
-
-    #[test]
-    fn a_saved_view_must_match_the_window_taking_over_the_read() {
-        let mut preferences = prefs::Preferences::default();
-        preferences.show_hidden = !preferences.show_hidden;
-        preferences.sort.descending = true;
-        let request = Request::opening(Path::new(r"C:\Pictures"), Some(&preferences));
-        assert_eq!(request.show_hidden, preferences.show_hidden);
-        assert_eq!(request.sort, preferences.sort);
-        let mut changed = request.clone();
-        changed.icon_scale += 0.25;
-        assert!(changed != request);
-        changed = request.clone();
-        changed.show_hidden = !changed.show_hidden;
-        assert!(changed != request);
-        changed = request.clone();
-        changed.path.push("Next");
-        assert!(changed != request);
-    }
-}

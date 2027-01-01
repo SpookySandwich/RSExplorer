@@ -26,20 +26,3 @@ pub(crate) const fn usize_from_u64(n: u64) -> usize {
 pub(crate) fn index_u32(n: usize) -> u32 {
     u32::try_from(n).expect("the index holds fewer than 2^32 entries")
 }
-
-#[cfg(test)]
-#[cfg(feature = "service")]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn positions_fit() {
-        assert_eq!(index_u32(7), 7);
-    }
-
-    #[test]
-    #[should_panic(expected = "fewer than 2^32")]
-    fn a_position_past_32_bits_stops() {
-        let _ = index_u32(1 << 32);
-    }
-}

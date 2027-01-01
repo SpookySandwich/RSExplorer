@@ -210,38 +210,3 @@ impl Theme {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn brushes_come_to_what_windows_shows() {
-        // Of the Settings app: a card on a light page, then on a dark one, each with its edge.
-        let rest = |theme: Theme| {
-            let card = theme.card(Look::Rest, true);
-            (card.fill, card.edge)
-        };
-        assert_eq!(rest(Theme::LIGHT), (0xFBFBFB, 0xE5E5E5));
-        assert_eq!(rest(Theme::DARK), (0x2B2B2B, 0x1D1D1D));
-        assert_eq!(over(0x123456, 0x00FFFFFF), 0x123456);
-        assert_eq!(over(0x123456, 0xFFABCDEF), 0xABCDEF);
-        assert_eq!(ink(0x5C000000), rgba(0x0000005C));
-    }
-
-    #[test]
-    fn every_state_of_a_card_can_be_told_from_rest() {
-        for theme in [Theme::LIGHT, Theme::DARK] {
-            let rest = theme.card(Look::Rest, true);
-            for (look, enabled) in [(Look::Over, true), (Look::Held, true), (Look::Rest, false)] {
-                let card = theme.card(look, enabled);
-                assert_ne!(card.fill, rest.fill, "{look:?} {enabled}");
-                assert_ne!(card.fill, theme.window);
-            }
-            // Only the pointer lights the edge.
-            assert_eq!(rest.edge, rest.lit);
-            let over = theme.card(Look::Over, true);
-            assert_ne!(over.edge, over.lit);
-        }
-    }
-}

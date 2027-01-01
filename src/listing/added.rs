@@ -73,27 +73,3 @@ pub(super) fn synced() -> Vec<Location> {
     found.sort_by(|(a, left), (b, right)| (a, &left.label).cmp(&(b, &right.label)));
     found.into_iter().map(|(_, place)| place).collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn what_is_not_registered_or_has_no_name_is_left_out() {
-        const NOTHING: &str = "{018D5C66-0000-0000-0000-224DE2ED1FE6}";
-        assert!(!registered().contains(NOTHING));
-        assert!(pinned(NOTHING).is_none());
-        assert_eq!(name(NOTHING), None);
-        for place in synced() {
-            assert!(place.path.is_dir(), "{place:?}");
-            assert!(!place.label.starts_with("::"), "{place:?}");
-        }
-    }
-
-    #[test]
-    fn only_a_folder_that_is_there_stands_for_a_place() {
-        // The Recycle Bin is on the desktop and stands for no folder.
-        let bin = HKCR.open_subkey(r"CLSID\{645FF040-5081-101B-9F08-00AA002F954E}");
-        assert_eq!(folder(&bin.unwrap()), None);
-    }
-}

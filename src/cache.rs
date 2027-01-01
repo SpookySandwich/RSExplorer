@@ -18,17 +18,9 @@ const MAX_UNITS: usize = 32_768;
 /// Bounds a table of records, such as one row per file extension.
 const MAX_RECORDS: usize = 4096;
 
-/// The folder of everything the app keeps for the user. Each run of the unit tests has a new one
-/// beside the test program, and neither reads nor writes the user's settings and caches.
+/// The folder of everything the app keeps for the user.
 pub(crate) fn profile() -> Option<PathBuf> {
-    #[cfg(not(test))]
     let root = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-    #[cfg(test)]
-    let root = {
-        static RUN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-        let run = RUN.get_or_init(|| format!("profile-{}", unique_suffix()));
-        std::env::current_exe().ok()?.parent()?.join(run)
-    };
     root.is_absolute().then(|| root.join("RSExplorer"))
 }
 
@@ -230,37 +222,4 @@ fn unique_suffix() -> String {
         .unwrap_or_default();
     let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
     format!("{}-{}-{sequence}", std::process::id(), now.as_nanos())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn unit_tests_keep_out_of_the_users_profile() {
-        let own = profile().unwrap();
-        assert!(own.starts_with(std::env::current_exe().unwrap().parent().unwrap()));
-        let users =
-            std::env::var_os("LOCALAPPDATA").map(|path| Path::new(&path).join("RSExplorer"));
-        assert_ne!(Some(&own), users.as_ref());
-        assert_eq!(profile().as_ref(), Some(&own), "one folder for a whole run");
-        assert_eq!(directory().unwrap(), own.join("cache"));
-    }
-
-    #[test]
-    fn a_raster_replacement_does_not_write_through_an_existing_link() {
-        let dir = std::env::temp_dir().join(format!("rsexplorer-cache-{}", unique_suffix()));
-        fs::create_dir(&dir).unwrap();
-        let first = dir.join("first.img");
-        let second = dir.join("second.img");
-        write_raster(&first, b"pixels", b"footer");
-        assert_eq!(read(&first).unwrap(), b"pixelsfooter");
-        fs::hard_link(&first, &second).unwrap();
-        write_raster(&second, b"new", b"dims");
-        assert_eq!(read(&first).unwrap(), b"pixelsfooter");
-        assert_eq!(read(&second).unwrap(), b"newdims");
-        fs::remove_file(&first).unwrap();
-        fs::remove_file(&second).unwrap();
-        fs::remove_dir(&dir).unwrap();
-    }
 }

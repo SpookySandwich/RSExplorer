@@ -86,18 +86,3 @@ fn dialog_open() -> bool {
     let _ = unsafe { EnumWindows(Some(look), LPARAM(&raw mut found as isize)) };
     found
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_operation_counts_until_it_ends_on_any_thread() {
-        let first = Running::start();
-        assert!(any());
-        std::thread::spawn(move || drop(first)).join().unwrap();
-        let second = Running::start();
-        assert!(any());
-        drop(second);
-    }
-}

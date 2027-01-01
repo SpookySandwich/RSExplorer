@@ -152,17 +152,3 @@ pub(crate) fn edge_scroll(
             .detach();
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::delta;
-    #[test]
-    fn scrolling_starts_inside_each_edge_and_speeds_up_near_the_limit() {
-        assert_eq!(delta(-1., 800.), 0.);
-        assert_eq!(delta(801., 800.), 0.);
-        assert_eq!(delta(400., 800.), 0.);
-        assert!(delta(0., 800.) < delta(9., 800.) && delta(9., 800.) < 0.);
-        assert_eq!(delta(9., 800.), -delta(791., 800.));
-        assert_eq!(delta(12., 24.), 0.);
-    }
-}

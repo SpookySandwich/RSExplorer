@@ -17,11 +17,7 @@ mod accounts;
 mod follow;
 mod log;
 mod queries;
-#[cfg(feature = "rehearsal")]
-mod rehearse;
 mod stop;
-#[cfg(test)]
-mod tests;
 mod watch;
 
 pub(crate) use accounts::Accounts;
@@ -330,49 +326,5 @@ impl Engine {
                 self.log.line(&format!("couldn't delete an old snapshot: {e}"));
             }
         }
-    }
-}
-
-#[cfg(test)]
-impl Engine {
-    /// Whether nothing holds the index of this drive.
-    pub(crate) fn can_change(&self, letter: char) -> bool {
-        self.slot(letter).is_some_and(|slot| slot.tree.try_write().is_ok())
-    }
-}
-
-#[cfg(any(test, fuzzing))]
-impl Engine {
-    /// An engine that serves drives from the trees given, each with its volume's serial number, and follows
-    /// nothing: its trees are always up to date.
-    pub(crate) fn with_trees(trees: impl IntoIterator<Item = (char, u32, Tree)>) -> Arc<Engine> {
-        Engine::with_accounts(trees, Accounts::none())
-    }
-
-    /// The same, with a switch for each of these accounts.
-    pub(crate) fn with_accounts(trees: impl IntoIterator<Item = (char, u32, Tree)>, accounts: Accounts) -> Arc<Engine> {
-        let mut engine = Engine::new(PathBuf::new(), accounts, Log::none());
-        engine.running = Mutex::new(true);
-        for (letter, serial, tree) in trees {
-            let slot = Slot::new(letter);
-            let stats = tree.stats();
-            *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = tree;
-            slot.start_answering(serial);
-            slot.caught_up(u64::MAX, 0);
-            *slot.status() = DriveStatus {
-                drive: format!("{letter}:"),
-                state: DriveState::Ready,
-                files: stats.files,
-                folders: stats.folders,
-                memory: stats.memory,
-                ..Default::default()
-            };
-            engine
-                .slots
-                .write()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(Arc::new(slot));
-        }
-        Arc::new(engine)
     }
 }

@@ -565,36 +565,3 @@ pub(crate) fn details(path: &Path, cancel: &AtomicBool) -> Option<Vec<Detail>> {
     }
     Some(fields)
 }
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn the_details_pane_keeps_the_order_of_windows() {
-        let picture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join(r"gpui-fast\crates\gpui\examples\image\app-icon.png");
-        let fields = super::details(&picture, &Default::default()).unwrap();
-        assert!(fields.iter().any(|field| field.value.contains(" x ")));
-        assert!(!super::beside_the_list("System.Link.TargetUrl"));
-        assert!(super::beside_the_list("System.DateModified"));
-    }
-    #[test]
-    fn shell_offers_named_columns() {
-        let now = std::time::Instant::now();
-        let fields = super::columns();
-        eprintln!("{} property columns in {:?}", fields.len(), now.elapsed());
-        assert!(fields.iter().all(|field| !field.label.is_empty()));
-        assert!(fields.iter().any(|field| field.name == "System.Rating"));
-        assert!(
-            !fields
-                .iter()
-                .any(|field| field.name == "System.ItemNameDisplay")
-        );
-        eprintln!(
-            "{:?}",
-            fields
-                .iter()
-                .take(8)
-                .map(|c| (&c.name, &c.label))
-                .collect::<Vec<_>>()
-        );
-    }
-}

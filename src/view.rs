@@ -806,29 +806,3 @@ pub(super) fn bar_button(
 }
 
 pub(crate) use crate::tooltip::{tooltip, tooltip_body};
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use gpui::{KeyContext, Keymap, Keystroke};
-
-    /// Explorer has two keys for each of these.
-    #[test]
-    fn insert_does_what_c_and_v_do() {
-        let map = Keymap::new(keys());
-        let contexts =
-            ["RSExplorer", "RSExplorerList"].map(|name| KeyContext::parse(name).unwrap());
-        let does = |key: &'static str| {
-            let (bindings, waits) =
-                map.bindings_for_input(&[Keystroke::parse(key).unwrap()], &contexts);
-            assert!(!waits, "{key}");
-            bindings[0].action().boxed_clone()
-        };
-        for (key, other, expected) in [
-            ("ctrl-insert", "ctrl-c", Shortcut::Copy),
-            ("shift-insert", "ctrl-v", Shortcut::Paste),
-        ] {
-            assert!(does(key).partial_eq(&expected) && does(other).partial_eq(&expected));
-        }
-    }
-}

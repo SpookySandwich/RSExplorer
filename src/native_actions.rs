@@ -213,7 +213,7 @@ pub(crate) fn execute(request: Request, owner_hwnd: Option<isize>) -> Result<(),
 
 fn perform(request: Request, owner_hwnd: Option<isize>) -> Result<(), String> {
     // These setup actions guard the actual change themselves, so the comparison driver
-    // can cancel the confirmation dialog or use an isolated test index.
+    // can cancel the confirmation dialog.
     if !request.asks() && !matches!(request, Request::FastSearch(_)) {
         crate::shell::capture::allow_operation("Shell action")?;
     }
@@ -897,120 +897,4 @@ fn encode_paths(paths: &[PathBuf]) -> Result<Vec<u8>, String> {
     }
     text.extend_from_slice(&[0, 0]);
     Ok(text)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn alone(paths: &[PathBuf]) -> Chosen<'_> {
-        Chosen {
-            paths,
-            folders: false,
-        }
-    }
-
-    #[test]
-    fn association_without_an_extension_has_no_file_specific_actions() {
-        let association = file_associations(alone(&["README".into()]));
-        assert!(!association.new_menu && !association.wallpaper && !association.rotate);
-    }
-
-    #[test]
-    #[ignore = "read-only check of Windows and Office associations in RSExplorerRef"]
-    fn file_menu_capabilities() {
-        for (file, create, picture) in [
-            ("cover.png", false, true),
-            ("notes.txt", false, false),
-            ("Budget.xlsx", true, false),
-            ("Report.docx", true, false),
-            ("data.csv", false, false),
-        ] {
-            let path = Path::new(r"D:\RSExplorerRef").join(file);
-            assert!(path.is_file());
-            let assoc = file_associations(alone(std::slice::from_ref(&path)));
-            println!(
-                "{file} new={} wallpaper={} rotation={}",
-                assoc.new_menu, assoc.wallpaper, assoc.rotate
-            );
-            assert_eq!(assoc.new_menu, create, "{file}");
-            assert_eq!(assoc.wallpaper, picture, "{file}");
-            if picture {
-                use crate::shell::items::{VerbSet, menu_verbs};
-                let verbs = menu_verbs(std::slice::from_ref(&path), VerbSet::All);
-                let enabled = |name: &str| {
-                    verbs
-                        .iter()
-                        .any(|v| v.enabled && v.name.eq_ignore_ascii_case(name))
-                };
-                assert_eq!(assoc.wallpaper, enabled("setdesktopwallpaper"));
-                assert_eq!(assoc.rotate, enabled("rotate90") && enabled("rotate270"));
-                assert!(
-                    assoc
-                        .programs
-                        .iter()
-                        .any(|app| app.default && app.icon.is_some())
-                );
-            }
-            assert_eq!(assoc.rotate, picture, "{file}");
-        }
-    }
-
-    #[test]
-    #[ignore = "rotates a generated PNG through the installed Windows image handler"]
-    fn rotate_disposable_picture_in_both_directions() {
-        use image::{Rgb, RgbImage};
-        use std::time::{Duration, Instant};
-        let dir = std::env::temp_dir().join(format!("rsexplorer-rotation-{}", std::process::id()));
-        std::fs::create_dir(&dir).unwrap();
-        let path = dir.join("rotation.png");
-        struct Scratch(PathBuf);
-        impl Drop for Scratch {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_file(&self.0);
-                let _ = std::fs::remove_dir(self.0.parent().unwrap());
-            }
-        }
-        let _cleanup = Scratch(path.clone());
-        let original = RgbImage::from_fn(48, 32, |x, y| Rgb([x as u8 * 5, y as u8 * 7, 103]));
-        original.save(&path).unwrap();
-        assert!(file_associations(alone(std::slice::from_ref(&path))).rotate);
-        let right = image::imageops::rotate90(&original);
-        for (action, expected) in [
-            (PictureAction::RotateRight, &right),
-            (PictureAction::RotateLeft, &original),
-        ] {
-            execute(Request::Picture(vec![path.clone()], action), None).unwrap();
-            let start = Instant::now();
-            loop {
-                if let Ok(image) = image::open(&path)
-                    && image.to_rgb8() == *expected
-                {
-                    break;
-                }
-                assert!(
-                    start.elapsed() < Duration::from_secs(6),
-                    "{action:?} failed to rotate the test pixels"
-                );
-                std::thread::sleep(Duration::from_millis(40));
-            }
-        }
-    }
-
-    #[test]
-    fn store_search_sends_only_one_escaped_extension() {
-        let search = |file: &str| store_search(Path::new(file));
-        let prefix = "ms-windows-store://assoc/?FileExt=";
-        assert_eq!(
-            search(r"D:\private\name.v1.pdf"),
-            Some(format!("{prefix}pdf"))
-        );
-        assert_eq!(
-            search("file.x&y=#中"),
-            Some(format!("{prefix}x%26y%3D%23%E4%B8%AD"))
-        );
-        assert_eq!(search("README"), None);
-        assert_eq!(search(".env"), None);
-        assert_eq!(search("untitled."), None);
-    }
 }

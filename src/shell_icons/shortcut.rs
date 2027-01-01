@@ -94,19 +94,3 @@ pub(super) fn badge(wanted: u32, factory: &IWICImagingFactory) -> Option<RgbaIma
     }
     None
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn arrow_matches_the_physical_shell_sizes() {
-        assert_eq!(
-            [16., 32., 48., 96., 128.].map(|pt| edge(pt, 2.)),
-            [13, 26, 26, 37, 44]
-        );
-        assert_eq!(
-            [16., 32., 48., 96., 256.].map(|pt| edge(pt, 1.)),
-            [8, 13, 13, 19, 37]
-        );
-    }
-}

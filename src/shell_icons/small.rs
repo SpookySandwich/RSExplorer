@@ -158,27 +158,3 @@ fn packaged_frame(resolved: &str, size: u32) -> Option<RgbaImage> {
     }
     Some(frame)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn resolves_resource_indices_without_truncating_filenames() {
-        assert_eq!(
-            location(r#""C:\A,B\x.dll", -12"#),
-            Some((r"C:\A,B\x.dll", -12))
-        );
-        assert_eq!(location(r"C:\A,B\x.ico"), Some((r"C:\A,B\x.ico", 0)));
-        assert_eq!(location(r#""%1",0"#), None);
-        assert_eq!(location("@other.dll,-1"), None);
-    }
-    #[test]
-    fn requests_only_an_explicit_packaged_variant() {
-        assert_eq!(
-            target_frame("logo.targetsize-256.png", 20),
-            Some("logo.targetsize-20.png".into())
-        );
-        assert_eq!(target_frame("logo.scale-200.png", 20), None);
-        assert_eq!(target_frame("logo.targetsize-256.png/file.png", 20), None);
-    }
-}

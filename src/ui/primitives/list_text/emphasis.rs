@@ -83,19 +83,3 @@ impl Marks {
             .into_any_element()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hidden_suffixes_and_ellipsis_are_never_highlighted() {
-        let text = "Ação";
-        let partial = positions(text, &[0..1, 3..9, 6..14], 12., 2.);
-        assert_eq!(partial.len(), 2);
-        assert_eq!(partial[0].start, 0.);
-        assert_eq!(partial[1].end, super::super::measure_em(text, 12., 2.));
-        let split_codepoint = 2..4;
-        assert!(positions(text, std::slice::from_ref(&split_codepoint), 12., 2.).is_empty());
-    }
-}

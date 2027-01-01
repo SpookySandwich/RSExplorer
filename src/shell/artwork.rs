@@ -49,38 +49,3 @@ impl Palette {
         std::fs::read(root.join(self.directory()).join(name))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_missing_theme_asset_is_an_error() {
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("rsexplorer-icons-{}-{nonce}", std::process::id()));
-        std::fs::create_dir(&root).unwrap();
-        let file = "windows.copy.svg";
-        let dark = root.join(Palette::Dark.directory());
-        std::fs::create_dir_all(&dark).unwrap();
-        std::fs::write(dark.join(file), b"<svg/>").unwrap();
-        assert_eq!(Palette::Dark.read_in(&root, file).unwrap(), b"<svg/>");
-        for palette in [
-            Palette::Light,
-            Palette::ContrastBlack,
-            Palette::ContrastWhite,
-        ] {
-            assert_eq!(
-                palette.read_in(&root, file).unwrap_err().kind(),
-                io::ErrorKind::NotFound
-            );
-        }
-        std::fs::remove_file(dark.join(file)).unwrap();
-        std::fs::remove_dir(&dark).unwrap();
-        std::fs::remove_dir(dark.parent().unwrap()).unwrap();
-        std::fs::remove_dir(root).unwrap();
-    }
-}

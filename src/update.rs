@@ -78,11 +78,6 @@ fn source() -> Option<(Source, bool)> {
         key: KEY,
         proxy: false,
     };
-    // The comparison build can be given releases of its own.
-    #[cfg(feature = "comparison")]
-    if let Ok(releases) = std::env::var("RSEXPLORER_COMPARE_RELEASES") {
-        return Some((source(releases.leak()), false));
-    }
     Some((source(RELEASES), installed()?))
 }
 

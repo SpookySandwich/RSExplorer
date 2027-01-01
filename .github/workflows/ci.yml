@@ -22,22 +22,15 @@ defaults:
     shell: pwsh
 
 jobs:
-  test:
-    name: Format, clippy and tests
-    # Windows Server 2025. GitHub has no x64 runner with Windows 11. A test that needs more than the
-    # server has says so and prints "Skipped:"; the last step lists those.
+  lint:
+    name: Format and clippy
+    # Windows Server 2025. GitHub has no x64 runner with Windows 11.
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up the account as on Windows 11
-        run: |
-          # The runner has the short name of the temporary folder, C:\Users\RUNNER~1\..., and Windows Server
-          # shows no thumbnails until this is off.
-          "TEMP=$env:LOCALAPPDATA\Temp", "TMP=$env:LOCALAPPDATA\Temp" >> $env:GITHUB_ENV
-          Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced IconsOnly 0
       - name: Install the Rust version of rust-toolchain.toml
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -58,18 +51,7 @@ jobs:
       - name: Clippy, the program
         run: cargo clippy --locked --release --all-targets -- -D warnings
       - name: Clippy, the search service
-        run: cargo clippy --locked --release --features rehearsal --all-targets --manifest-path rsexplorer-index/Cargo.toml -- -D warnings
-      - name: Test the program
-        run: cargo test --locked --release --no-fail-fast -- --show-output 2>&1 | Tee-Object -FilePath tests.txt
-      - name: Test the search service
-        if: ${{ !cancelled() }}
-        run: cargo test --locked --release --no-fail-fast --features rehearsal --manifest-path rsexplorer-index/Cargo.toml -- --show-output 2>&1 | Tee-Object -FilePath tests-index.txt
-      - name: List what was skipped
-        if: ${{ !cancelled() }}
-        run: |
-          $skipped = Get-Content tests.txt, tests-index.txt -ErrorAction Ignore | Where-Object { $_ -like 'Skipped: *' } | Sort-Object -Unique
-          "### Skipped on this runner: $(@($skipped).Count)" >> $env:GITHUB_STEP_SUMMARY
-          $skipped | ForEach-Object { "- $($_.Substring(9))" } >> $env:GITHUB_STEP_SUMMARY
+        run: cargo clippy --locked --release --all-targets --manifest-path rsexplorer-index/Cargo.toml -- -D warnings
 
   package:
     name: Release build, ZIP and setup

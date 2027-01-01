@@ -7,11 +7,6 @@ use gpui::{App, Global};
 struct Entries(Vec<fn(&mut App)>);
 impl Global for Entries {}
 
-#[cfg(test)]
-pub(crate) fn is_empty(cx: &App) -> bool {
-    !cx.has_global::<Entries>()
-}
-
 pub(crate) fn set<T: Global>(cx: &mut App, value: T) {
     if !cx.has_global::<T>() {
         cx.default_global::<Entries>().0.push(|cx| {

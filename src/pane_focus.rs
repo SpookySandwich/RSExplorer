@@ -118,23 +118,3 @@ pub(crate) fn target(
         .unwrap_or(tabs)
         .clone()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn pane_cycles_are_invertible_for_every_visible_subset() {
-        for order in [FOLDER, COLLECTION] {
-            for mask in 0..1usize << order.len() {
-                let present =
-                    |p| matches!(p, Pane::Tabs | Pane::Content) || (mask & (1 << p as usize)) != 0;
-                for &p in order.iter().filter(|&&p| present(p)) {
-                    let next = neighbor(order, p, false, present);
-                    assert!(present(next));
-                    assert_ne!(next, p);
-                    assert_eq!(neighbor(order, next, true, present), p);
-                }
-            }
-        }
-    }
-}

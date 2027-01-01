@@ -10,12 +10,12 @@ RSExplorer 应该与文件资源管理器一样，只是更快。贡献分为三
 
 请检查截图中有没有私人文件名，导航窗格会显示你固定的文件夹。
 
-## 编译和测试
+## 编译
 
 需要 Windows 11 x64、[rustup](https://rustup.rs)、MSVC C++ 生成工具和 Windows SDK。
 
 ```powershell
-cargo test --locked --release
+cargo run --release
 cargo clippy --locked --release --all-targets -- -D warnings
 cargo fmt --check
 ```

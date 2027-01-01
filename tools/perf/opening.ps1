@@ -1,5 +1,5 @@
 # How long a window or a folder takes to open, in RSExplorer and in Explorer, on a desktop nobody sees.
-# Uses the desktop and job wrapper of the visual tests.
+# Uses the desktop and job wrapper of tools/compare.
 param(
  [ValidateSet('Cold','Resident','Signin','Folder','Enter','Tabs','Window','Reopen','Rest','RestSignin')][string]$Case='Cold',
  # Two folders with 200 and 20,000 empty files. They are made if they are not there.

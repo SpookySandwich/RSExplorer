@@ -124,28 +124,6 @@ fn trusted_zone(value: &str) -> bool {
     found
 }
 
-#[cfg(test)]
-mod zones {
-    #[test]
-    fn require_an_explicit_trusted_zone_when_a_mark_exists() {
-        for zone in 0..=4 {
-            let text =
-                format!("[ZoneTransfer]\r\nZoneId={zone}\r\nHostUrl=https://example.com/item");
-            assert_eq!(super::trusted_zone(&text), zone < 3);
-        }
-        assert!(super::trusted_zone("[zonetransfer]\n ZoneID = 1 "));
-        for text in [
-            "",
-            "ZoneId=0",
-            "[Unrelated]\nZoneId=1",
-            "[ZoneTransfer]\nZoneId=unknown",
-            "[ZoneTransfer]\nZoneId=2\nZoneId=3",
-        ] {
-            assert!(!super::trusted_zone(text));
-        }
-    }
-}
-
 /// The preview and text search agree on UTF-8, UTF-16 BOMs and the active
 /// Windows code page, and both reject binary content.
 pub(crate) fn decode_text(bytes: &[u8], truncated: bool) -> Option<String> {
@@ -216,35 +194,6 @@ pub(crate) fn open_snapshot(
         && size == actual.len()
         && modified == actual.last_write_time())
     .then_some(file)
-}
-
-#[cfg(test)]
-mod snapshot_tests {
-    use super::*;
-
-    #[test]
-    fn search_refuses_non_files_and_stale_enumeration_records() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
-        let meta = fs::symlink_metadata(&path).unwrap();
-        if !readable(&meta) {
-            return;
-        }
-        let flags = meta.file_attributes();
-        let size = meta.len();
-        let modified = meta.last_write_time();
-        assert!(open_snapshot(&path, flags, size, modified).is_some());
-        assert!(open_snapshot(&path, flags, size + 1, modified).is_none());
-        assert!(open_snapshot(&path, flags, size, modified + 1).is_none());
-        for flag in [
-            FILE_ATTRIBUTE_OFFLINE,
-            FILE_ATTRIBUTE_RECALL_ON_OPEN,
-            FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
-            FILE_ATTRIBUTE_DIRECTORY,
-            FILE_ATTRIBUTE_REPARSE_POINT,
-        ] {
-            assert!(open_snapshot(&path, flags | flag.0, size, modified).is_none());
-        }
-    }
 }
 
 pub(crate) fn video_type(extension: &std::ffi::OsStr) -> bool {

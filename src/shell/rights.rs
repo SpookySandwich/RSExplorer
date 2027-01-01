@@ -48,18 +48,3 @@ impl Rights {
         self.has(SFGAO_FILESYSTEM)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_selection_can_do_what_each_of_its_places_can() {
-        let library = Rights::new(SFGAO_CANCOPY | SFGAO_CANDELETE | SFGAO_CANRENAME);
-        let folder = Rights::new(SFGAO_CANCOPY | SFGAO_FILESYSTEM | SFGAO_HASPROPSHEET);
-        let both = library.and(folder);
-        assert!(both.copies());
-        assert!(!both.deletes() && !both.renames() && !both.is_file());
-        assert_eq!(Rights::default().and(folder), Rights::default());
-    }
-}

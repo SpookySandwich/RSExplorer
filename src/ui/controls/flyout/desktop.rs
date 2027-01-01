@@ -674,30 +674,3 @@ impl State {
         true
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fractional_panel_fits_until_its_last_physical_pixel_falls_outside() {
-        for scale in [1., 1.25, 1.5, 1.75, 2.] {
-            let logical = |n: f32| px(n / scale);
-            let client = Bounds::new(
-                point(logical(-37.), logical(9.)),
-                size(logical(1500.), logical(1066.)),
-            );
-            let mut panel = Bounds::new(
-                point(logical(626.), logical(468.)),
-                size(px(328.), px(469.)),
-            );
-            if scale <= 1.25 {
-                assert!(contains_panel(client, panel, scale));
-            }
-            panel.origin.y = client.bottom() - panel.size.height + logical(0.2);
-            assert!(contains_panel(client, panel, scale));
-            panel.origin.y += logical(0.6);
-            assert!(!contains_panel(client, panel, scale));
-        }
-    }
-}

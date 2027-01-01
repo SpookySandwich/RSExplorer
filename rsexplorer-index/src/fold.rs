@@ -6,8 +6,8 @@
 //! the program sorts it out. A name with a character that is not known here is `loose`: nothing rules it out by its
 //! name.
 //!
-//! The groups below were read from Windows itself, and `holds` compares them with it again: for every language in
-//! the tests, and for the user's own language before the program relies on them.
+//! The groups below were read from Windows itself, and `holds` compares them with it again for the user's own
+//! language before the program relies on them.
 
 #![forbid(unsafe_code)]
 
@@ -331,11 +331,6 @@ pub(crate) type Key = Option<Vec<u8>>;
 /// Whether everything that `key` takes as the same folds to the same text. `key` is Windows' comparison in one
 /// language.
 pub(crate) fn holds(key: impl Fn(&str) -> Key) -> bool {
-    first_difference(key).is_none()
-}
-
-/// The first text that `key` sees otherwise than the table does.
-fn first_difference(key: impl Fn(&str) -> Key) -> Option<String> {
     let singles = ('\0'..'\u{3100}').chain('\u{FF01}'..='\u{FF5E}');
     let pairs = (b'a'..=b'z').flat_map(|a| (b'a'..=b'z').map(move |b| [a, b]));
     let texts = singles
@@ -349,15 +344,11 @@ fn first_difference(key: impl Fn(&str) -> Key) -> Option<String> {
             continue;
         }
         let (Some(key), Some(folded)) = (key(&text), name(&text)) else {
-            return Some(text);
+            return false;
         };
         if *seen.entry(key).or_insert_with(|| folded.clone()) != folded {
-            return Some(text);
+            return false;
         }
     }
-    None
+    true
 }
-
-#[cfg(test)]
-#[cfg(feature = "service")]
-mod tests;

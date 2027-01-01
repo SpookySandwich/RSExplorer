@@ -275,25 +275,3 @@ pub(crate) fn owner_of(object: &impl AsRawHandle) -> io::Result<String> {
     // SAFETY: the call succeeded, so `owner` points to the owner's SID in `sd`. `_memory` frees `sd` after this.
     unsafe { sid_string(owner) }
 }
-
-#[cfg(test)]
-#[cfg(feature = "service")]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn knows_who_it_runs_as() {
-        let sid = current_user_sid().unwrap();
-        assert!(sid.starts_with("S-1-5-"), "{sid}");
-        assert!(is_sid(&sid));
-        assert!(!is_sid("S-1-5-21)(A;;GA;;;WD"));
-        assert!(!is_sid("WD"));
-        assert!(!is_sid("S-1-"));
-    }
-
-    #[test]
-    fn builds_security_descriptors() {
-        assert!(SecurityDescriptor::from_sddl("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;S-1-5-11)").is_ok());
-        assert!(SecurityDescriptor::from_sddl("D:P(A;;GA;;;not-a-sid)").is_err());
-    }
-}

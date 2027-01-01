@@ -7,8 +7,8 @@ rust-version = "1.100"
 publish = false
 
 [features]
-# Supply isolated Home and Gallery data and a made-up search index to the private desktop test runner.
-comparison = ["rsexplorer-index/any-pipe"]
+# Lets tools/perf give a window made-up pins. Never in a program that is given to others.
+comparison = []
 
 [dependencies]
 accesskit = "0.24"
@@ -75,9 +75,6 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-[dev-dependencies]
-# An index of a folder of its own, for the tests of the search.
-rsexplorer-index = { path = "rsexplorer-index", default-features = false, features = ["rehearsal"] }
 
 [patch."https://github.com/longbridge/gpui-fast"]
 gpui = { path = "gpui-fast/crates/gpui" }

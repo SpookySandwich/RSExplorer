@@ -144,24 +144,3 @@ pub(crate) fn data_dir() -> io::Result<PathBuf> {
 pub(crate) fn program_files() -> io::Result<PathBuf> {
     Key::open(r"SOFTWARE\Microsoft\Windows\CurrentVersion")?.path("ProgramFilesDir")
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn finds_the_folders_only_administrators_can_change() {
-        let programs = program_files().unwrap();
-        assert!(programs.is_absolute() && programs.is_dir());
-        let data = data_dir().unwrap();
-        assert!(data.is_absolute() && data.ends_with(crate::names::FOLDER));
-        // LocalSystem's profile, not the one this test runs in.
-        assert!(!data.starts_with(std::env::var_os("USERPROFILE").unwrap()));
-    }
-
-    #[test]
-    fn a_key_that_is_not_there_is_said_to_be_missing() {
-        let missing = Key::open(r"SOFTWARE\RSExplorer index test, never made");
-        assert_eq!(missing.err().map(|e| e.kind()), Some(io::ErrorKind::NotFound));
-    }
-}

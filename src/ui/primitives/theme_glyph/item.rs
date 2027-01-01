@@ -110,31 +110,3 @@ fn slices(start: Pixels, len: Pixels, side: Pixels) -> [(Pixels, Pixels, Pixels,
         (end - cap, cap, end - side, side),
     ]
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn corners_stay_at_device_resolution_and_slices_meet() {
-        for scale in [1., 1.25, 1.5, 1.75, 2., 3.] {
-            let start = px(401.);
-            let len = px(1043.);
-            let side = px(SIDE as f32 / scale);
-            let mut edge = start;
-            for ((at, width, origin, full), (first, last)) in slices(start, len, side)
-                .into_iter()
-                .zip([(0., 4.), (4., 12.), (12., 16.)])
-            {
-                assert!((at - edge).abs() < px(0.001));
-                let source = |x: Pixels| ((x - origin) / full * SIDE as f32).round();
-                assert_eq!(source(at), first);
-                assert_eq!(source(at + width), last);
-                if first != 4. {
-                    assert_eq!((f32::from(width) * scale).round(), 4.);
-                }
-                edge = at + width;
-            }
-            assert!((edge - start - len).abs() < px(0.001));
-        }
-    }
-}

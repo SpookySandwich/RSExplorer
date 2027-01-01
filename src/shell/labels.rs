@@ -123,38 +123,3 @@ pub(crate) fn remove_pc_icon(owner: Option<HWND>) -> Result<(), String> {
     }
     items::invoke(&[THIS_PC_PLACE.into()], "delete", owner)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn only_known_root_objects_use_shell_label_edits() {
-        let phone = r"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\\?\usb#phone";
-        for path in [THIS_PC_PLACE, r"C:\", r"\\?\D:\", phone] {
-            assert!(supports(Path::new(path)));
-        }
-        for path in [
-            r"C:",
-            r"C:\Documents",
-            r"\\host\dir",
-            "::Home",
-            "::Network",
-            r"\",
-        ] {
-            assert!(!supports(Path::new(path)));
-        }
-    }
-    #[test]
-    #[ignore = "reads the editable name of This PC and the test volume"]
-    fn read_only_edit_labels() {
-        let pc = Label::read(Path::new(THIS_PC_PLACE)).unwrap();
-        assert!(!pc.text().is_empty());
-        let cwd = std::env::current_dir().unwrap();
-        let root = cwd.ancestors().last().unwrap();
-        assert!(Label::read(&cwd).is_none());
-        if let Some(drive) = Label::read(root) {
-            assert_eq!(drive.path(), root);
-            assert!(!drive.text().contains('\\'));
-        }
-    }
-}

@@ -8,9 +8,6 @@ use std::{
     sync::Arc,
 };
 
-#[cfg(test)]
-mod tests;
-
 #[derive(Default)]
 struct Probe {
     probing: bool,

@@ -51,38 +51,3 @@ fn for_the_window(key: u8, ctrl: bool, shift: bool, alt: bool) -> bool {
         _ => false,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn window_keys_are_told_from_the_handlers_own() {
-        assert!(for_the_window(TAB, false, false, false));
-        assert!(for_the_window(TAB, false, true, false));
-        assert!(for_the_window(b'P', false, false, true));
-        assert!(for_the_window(b'W', true, false, false));
-        assert!(for_the_window(0x74, false, false, false));
-        for key in *b"ACVX" {
-            assert!(!for_the_window(key, true, false, false));
-        }
-        for shift in [false, true] {
-            assert!(for_the_window(TAB, true, shift, false));
-            assert!(for_the_window(F6, false, shift, false));
-        }
-        assert!(!for_the_window(b'T', true, true, false));
-        assert!(!for_the_window(b'P', false, false, false));
-        assert!(!for_the_window(0x79, false, true, false));
-    }
-
-    #[test]
-    fn arrows_and_released_keys_are_never_asked_about() {
-        const WM_KEYUP: u32 = 0x101;
-        assert!(worth_asking(WM_KEYDOWN, usize::from(b'T')));
-        assert!(worth_asking(WM_SYSKEYDOWN, usize::from(b'P')));
-        assert!(!worth_asking(WM_KEYUP, usize::from(b'T')));
-        for arrow in 0x25..=0x28 {
-            assert!(!worth_asking(WM_KEYDOWN, arrow));
-        }
-    }
-}

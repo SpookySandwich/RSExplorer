@@ -38,17 +38,6 @@ pub fn generate(out: &Path) {
         english.len()
     )
     .unwrap();
-    #[allow(clippy::write_literal)]
-    writeln!(
-        code,
-        "#[cfg(test)]\npub(crate) static ALL: [Text; COUNT] = [{}];",
-        english
-            .iter()
-            .map(|(key, _)| format!("Text::{key}"))
-            .collect::<Vec<_>>()
-            .join(", ")
-    )
-    .unwrap();
     table(
         &mut code,
         "ENGLISH",

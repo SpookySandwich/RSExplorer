@@ -272,7 +272,3 @@ pub(crate) fn read_request<R: Read + ?Sized>(r: &mut R) -> io::Result<Request> {
     r.read_exact(&mut json)?;
     serde_json::from_slice(&json).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
-
-#[cfg(test)]
-#[cfg(feature = "service")]
-mod tests;

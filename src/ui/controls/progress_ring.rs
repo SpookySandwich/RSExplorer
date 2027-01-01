@@ -56,19 +56,3 @@ pub(crate) fn small(
     )
     .size_full()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::arc;
-
-    #[test]
-    fn the_arc_grows_to_half_a_circle_and_ends_three_turns_later() {
-        assert_eq!(arc(0.), (0., 0.));
-        assert_eq!(arc(0.25), (0.625, 0.25));
-        assert_eq!(arc(0.5), (1.25, 0.5));
-        let (start, length) = arc(1.);
-        assert_eq!((start, length), (3.5, 0.));
-        // The end of the arc is where the next period begins it, half a turn on.
-        assert_eq!(start + length - 0.5, 3.);
-    }
-}

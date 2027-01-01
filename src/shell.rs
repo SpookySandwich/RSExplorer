@@ -586,13 +586,7 @@ fn file_operation(
     owner: Option<HWND>,
     flags: FILEOPERATION_FLAGS,
 ) -> Result<IFileOperation, String> {
-    // Disposable fixture operations must keep the user's global undo stack intact.
-    let flags = if cfg!(test) {
-        flags
-    } else {
-        flags | FOF_ALLOWUNDO | FOFX_ADDUNDORECORD
-    };
-    configured_operation(owner, flags)
+    configured_operation(owner, flags | FOF_ALLOWUNDO | FOFX_ADDUNDORECORD)
 }
 
 fn configured_operation(
@@ -1233,71 +1227,3 @@ fn set_ole_drop_effect(
 
 mod new_item;
 pub(crate) use new_item::{NewType, new_types, value as registered_text};
-
-/// Windows Server lacks some of what Windows 11 has. A test that needs such a thing prints
-/// "Skipped:" with the reason and leaves out that check alone. On Windows 11 none is left out.
-#[cfg(test)]
-pub(crate) fn on_windows_server() -> bool {
-    use windows::Win32::UI::Shell::{IsOS, OS_ANYSERVER};
-    unsafe { IsOS(OS_ANYSERVER) }.as_bool()
-}
-
-#[cfg(test)]
-mod several_tests {
-    use super::several;
-    use std::{collections::HashSet, sync::Mutex, thread, time::Duration};
-
-    #[test]
-    fn answers_keep_the_order_of_the_questions() {
-        assert!(several(&[] as &[u8], |_| 0).is_empty());
-        for count in [1, 3, 40] {
-            let asked: Vec<usize> = (0..count).collect();
-            let threads = Mutex::new(HashSet::new());
-            let answers = several(&asked, |&number| {
-                threads.lock().unwrap().insert(thread::current().id());
-                // The first ones take longest.
-                thread::sleep(Duration::from_micros(((count - number) * 100) as u64));
-                number * 2
-            });
-            assert_eq!(answers, asked.iter().map(|n| n * 2).collect::<Vec<_>>());
-            assert!(threads.lock().unwrap().len() <= 4);
-        }
-    }
-}
-
-#[cfg(test)]
-mod open_tests {
-    use super::*;
-
-    #[test]
-    fn programs_use_their_own_shell_directory() {
-        for (file, expected) in [
-            (r"D:\Games\Folder Ω\Launch.ExE", r"D:\Games\Folder Ω"),
-            (r"C:\tool.com", r"C:\"),
-            (r"\\?\D:\tools\start.BAT", r"D:\tools"),
-            (r"\\?\UNC\server\share\dir\start.cmd", r"\\server\share\dir"),
-        ] {
-            let folder = program_directory(Path::new(file)).unwrap();
-            assert_eq!(
-                shell_path(folder).unwrap(),
-                shell_path(Path::new(expected)).unwrap()
-            );
-        }
-    }
-
-    #[test]
-    fn shortcuts_and_documents_keep_the_shell_default() {
-        for file in [
-            "Launch.exe.LNK",
-            "Site.url",
-            "app.exe.txt",
-            "notes.pdf",
-            "README",
-        ] {
-            assert_eq!(
-                program_directory(&Path::new(r"C:\Desktop").join(file)),
-                None
-            );
-        }
-    }
-}

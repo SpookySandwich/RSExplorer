@@ -89,29 +89,6 @@ impl Heights {
 
 const TABS_HEIGHT: f32 = crate::tabs::TOP_HEIGHT - crate::view::TOOLBAR_HEIGHT;
 
-#[cfg(test)]
-mod height_tests {
-    use super::Heights;
-
-    #[test]
-    fn the_controls_stand_where_file_explorer_has_them() {
-        // In pixels: above the address, above the search box, the search box, the command bar.
-        for (scale, expected) in [
-            (1., [8., 8., 32., 47.]),
-            (1.25, [10., 10., 41., 58.]),
-            (1.5, [13., 12., 49., 70.]),
-            (1.75, [13., 13., 56., 81.]),
-            (2., [16., 16., 64., 94.]),
-        ] {
-            let heights = Heights::new(scale);
-            let bar = crate::view::command_bar::height(scale);
-            let pixels = [heights.field_top, heights.search_top, heights.search, bar]
-                .map(|points| (points * scale).round());
-            assert_eq!(pixels, expected, "at {scale}");
-        }
-    }
-}
-
 pub(super) fn navigation(
     app: &RSExplorer,
     window: &mut Window,

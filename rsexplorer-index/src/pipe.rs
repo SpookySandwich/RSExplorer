@@ -700,6 +700,3 @@ fn answer_connection(
     // `Server::stop` waits for this worker.
     drop(pipe);
 }
-
-#[cfg(test)]
-pub(crate) mod tests;

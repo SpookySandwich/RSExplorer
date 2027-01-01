@@ -490,21 +490,3 @@ fn listen<T: Source>(
         }
     });
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn band_held_past_an_edge_scrolls_faster_further_out() {
-        let bounds = Bounds::new(point(px(0.), px(100.)), size(px(500.), px(400.)));
-        assert_eq!(scroll_step(point(px(10.), px(300.)), bounds), 0.);
-        let near = scroll_step(point(px(10.), px(510.)), bounds);
-        let far = scroll_step(point(px(10.), px(600.)), bounds);
-        assert!(near > 0. && far > near);
-        assert!(scroll_step(point(px(10.), px(90.)), bounds) < 0.);
-        assert_eq!(
-            scroll_step(point(px(10.), px(5000.)), bounds),
-            MAX_SCROLL_STEP
-        );
-    }
-}

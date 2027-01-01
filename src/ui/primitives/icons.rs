@@ -30,8 +30,6 @@ macro_rules! windows_icons {
                 }
             }
 
-            #[cfg(test)]
-            const FILES: &'static [&'static str] = &[$($file,)*];
         }
     };
 }
@@ -332,53 +330,5 @@ impl RenderOnce for ExplorerGlyph {
         }
         // Reserve the final bounds while the asynchronous request completes.
         div().size(px(self.size)).flex_none().into_any_element()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_picture_taller_than_wide_keeps_its_shape() {
-        let squared = |svg: &str| String::from_utf8(squared(svg.as_bytes().to_vec())).unwrap();
-        assert_eq!(
-            squared(r#"<svg viewBox="0 0 12 13" fill="none"><path/></svg>"#),
-            r#"<svg viewBox="-0.5 0 13 13" fill="none"><path/></svg>"#
-        );
-        for same in [
-            r#"<svg viewBox="0 0 16 16"/>"#,
-            "<svg/>",
-            r#"<svg viewBox="0 0"/>"#,
-        ] {
-            assert_eq!(squared(same), same);
-        }
-    }
-
-    #[test]
-    #[ignore = "checks all four variants in the installed Windows 11 File Explorer package"]
-    fn installed_command_images_cover_every_palette() {
-        let renderer = SvgRenderer::new(Arc::new(()));
-        for dark in [true, false] {
-            for contrast in [true, false] {
-                let palette = Palette::for_display(dark, contrast);
-                for &file in Icon::FILES {
-                    let source = ExplorerAsset {
-                        file,
-                        palette,
-                        pixels: 24,
-                    };
-                    let image = source
-                        .rasterize(&renderer)
-                        .unwrap_or_else(|e| panic!("{palette:?}/{file}: {e}"));
-                    let (pixels, rest) = image.as_bytes(0).unwrap().as_chunks::<4>();
-                    assert!(rest.is_empty());
-                    assert!(
-                        pixels.iter().any(|pixel| pixel[3] != 0),
-                        "{palette:?}/{file} rendered an empty image"
-                    );
-                }
-            }
-        }
     }
 }

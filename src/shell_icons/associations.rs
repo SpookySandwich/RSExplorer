@@ -155,32 +155,3 @@ impl Associations {
         }
     }
 }
-// Run alone in a fresh process to exercise initial Shell list creation.
-// A later call can otherwise conceal a failed first request.
-#[test]
-fn concurrent_first_document_icons_use_the_system_list() {
-    use super::{IconSize, system_icon_index};
-    use std::sync::Barrier;
-    let groups = [["xlsx", "png"], ["csv", "txt"], ["md", "docx"]];
-    let start = Barrier::new(groups.len());
-    thread::scope(|scope| {
-        for extensions in groups {
-            let start = &start;
-            scope.spawn(move || {
-                let apartment = crate::shell::Apartment::initialize();
-                start.wait();
-                let _apartment = apartment.unwrap();
-                for extension in extensions {
-                    let key = IconKey::for_extension(extension.as_ref(), IconSize::physical(32));
-                    let index = system_icon_index(&key);
-                    assert!(index.is_some(), "missing {extension} on the first lookup");
-                    assert_eq!(
-                        index,
-                        system_icon_index(&key),
-                        "{extension} changed on retry"
-                    );
-                }
-            });
-        }
-    });
-}

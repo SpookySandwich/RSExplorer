@@ -10,12 +10,12 @@ RSExplorer should be File Explorer, only faster. There are three kinds of contri
 
 Check your pictures for private file names. The navigation pane shows your pinned folders.
 
-## Build and test
+## Build
 
 You need Windows 11 x64, [rustup](https://rustup.rs), the MSVC C++ build tools and the Windows SDK.
 
 ```powershell
-cargo test --locked --release
+cargo run --release
 cargo clippy --locked --release --all-targets -- -D warnings
 cargo fmt --check
 ```

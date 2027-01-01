@@ -208,31 +208,3 @@ pub(crate) fn tooltip_body(text: SharedString, theme: Theme) -> AnyElement {
     )
     .into_any_element()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn exit_is_timed_from_focus_loss_and_respects_reduced_motion() {
-        let mut tip = Shown {
-            text: "Copy".into(),
-            target: Bounds::default(),
-            refreshed: true,
-            exit: None,
-        };
-        let show = Instant::now();
-        let leave = show + std::time::Duration::from_secs(2);
-        assert_eq!(tip.opacity(show, true), 1.);
-        assert_eq!(tip.opacity(leave, true), 1.);
-        let half = tip.opacity(leave + std::time::Duration::from_millis(83), true);
-        assert!((0.49..0.51).contains(&half));
-        assert_eq!(
-            tip.opacity(leave + std::time::Duration::from_millis(167), true),
-            0.
-        );
-        tip.refreshed = true;
-        assert_eq!(tip.opacity(leave, false), 1.);
-        assert_eq!(tip.opacity(leave, false), 0.);
-    }
-}

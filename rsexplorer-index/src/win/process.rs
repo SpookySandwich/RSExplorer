@@ -57,15 +57,3 @@ pub(crate) fn give_back() {
         )
     };
 }
-
-/// The memory that this process has for itself now, and the most it had, in bytes.
-#[cfg(test)]
-pub(crate) fn private_bytes() -> (usize, usize) {
-    use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
-    use windows::Win32::System::Threading::GetCurrentProcess;
-    let mut counters = PROCESS_MEMORY_COUNTERS::default();
-    let size = num::size_u32::<PROCESS_MEMORY_COUNTERS>();
-    // SAFETY: the process's own pseudo-handle, and `counters` a local passed with its own size.
-    unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &raw mut counters, size) }.expect("Windows counts memory");
-    (counters.PagefileUsage, counters.PeakPagefileUsage)
-}

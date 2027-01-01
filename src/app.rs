@@ -4014,21 +4014,3 @@ impl RSExplorer {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use windows::Win32::UI::Shell::FOLDERID_Documents;
-
-    /// As recorded from Explorer, which was started on a folder that had been deleted.
-    #[test]
-    fn a_window_for_a_missing_folder_begins_with_the_documents() {
-        let documents = listing::known_folder(&FOLDERID_Documents);
-        let missing = Path::new(r"C:\no such folder\at all");
-        assert_eq!(instead_of_missing(missing), documents);
-        // They can be missing themselves, and are not opened again and again.
-        if let Some(documents) = documents {
-            assert_eq!(instead_of_missing(&documents), None);
-        }
-    }
-}

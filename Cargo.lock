@@ -2069,11 +2069,8 @@ dependencies = [
 name = "rsexplorer-index"
 version = "0.2.2"
 dependencies = [
- "memchr",
- "rayon",
  "serde",
  "serde_json",
- "thiserror",
  "windows",
  "windows-registry",
 ]

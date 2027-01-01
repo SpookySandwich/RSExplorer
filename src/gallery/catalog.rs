@@ -45,22 +45,6 @@ impl Data for Snapshot {
         cancel: &AtomicBool,
         preview: Option<oneshot::Sender<Self>>,
     ) -> Result<Self, String> {
-        #[cfg(feature = "comparison")]
-        if let Some((root, rows)) = crate::page::source::fixture(cancel)? {
-            let pictures = rows
-                .into_iter()
-                .filter(|e| !e.is_dir && crate::preview::is_photo(&e.path))
-                .map(|e| Picture {
-                    place: e.path.clone(),
-                    dated: None,
-                    modified: e.modified,
-                    size: e.size,
-                    kind: e.kind.clone(),
-                    media: super::photos::Media::new(None, None, None),
-                })
-                .collect();
-            return Ok(Self::new(pictures, vec![root]));
-        }
         library::pictures(cancel, preview)
     }
 }

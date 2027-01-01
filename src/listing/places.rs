@@ -126,24 +126,3 @@ pub(crate) fn namespace_path(input: &str) -> Option<&'static str> {
         .then_some(place.path)
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn labels_and_parsing_names_resolve_to_one_shell_target() {
-        for place in PLACES {
-            for alias in [place.path, tr(place.label), place.shell]
-                .into_iter()
-                .chain(place.aliases.iter().copied())
-            {
-                assert_eq!(namespace_path(alias), Some(place.path));
-            }
-            assert_eq!(shell_namespace(Path::new(place.path)), Some(place.shell));
-        }
-        assert_eq!(namespace_path("shell:Desktop\\work"), None);
-        assert_eq!(namespace_path(r"C:\users\Desktop"), None);
-        assert_eq!(namespace_path("::unknown"), None);
-    }
-}

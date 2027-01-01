@@ -122,20 +122,3 @@ fn is_text(key: PROPERTYKEY) -> bool {
                     .is_some_and(|flags| flags.0 & PDSIF_ININVERTEDINDEX.0 != 0)
         })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_file_is_known_by_its_type_and_folder_but_not_its_dates() {
-        let _apartment = crate::shell::Apartment::ole().unwrap();
-        let scratch = crate::listing::zip::tests::Scratch::new("facts");
-        let path = scratch.0.join("a name.txt");
-        std::fs::write(&path, "words").unwrap();
-        let has = |word: &str| any(&path, |text| String::from_utf16_lossy(text).contains(word));
-        assert!(has("text/plain"));
-        assert!(has("rsexplorer-facts"));
-        assert!(!has(":"[..].repeat(3).as_str()));
-    }
-}

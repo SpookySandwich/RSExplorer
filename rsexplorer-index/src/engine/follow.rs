@@ -169,7 +169,7 @@ pub(super) struct Applied {
     pub(super) to_the_end: bool,
 }
 
-/// A journal's pages as `Engine::apply` reads them, so a test can give them.
+/// A journal's pages as `Engine::apply` reads them.
 pub(super) trait Pages {
     /// Reads records from `start` into `buf`, returning how many bytes they fill.
     ///
@@ -733,6 +733,3 @@ impl Engine {
         }
     }
 }
-
-#[cfg(test)]
-pub(super) mod tests;

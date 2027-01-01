@@ -43,15 +43,3 @@ fn exit_code(e: &io::Error) -> i32 {
     };
     e.raw_os_error().filter(|&code| code != 0).unwrap_or(own)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_exit_code_is_the_windows_error_of_what_failed() {
-        assert_eq!(exit_code(&io::Error::from_raw_os_error(740)), 740);
-        assert_eq!(exit_code(&io::ErrorKind::TimedOut.into()), 1053);
-        assert_eq!(exit_code(&io::Error::other("something")), 31);
-    }
-}

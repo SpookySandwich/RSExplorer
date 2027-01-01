@@ -28,9 +28,6 @@ mod wtf8;
 mod cli;
 #[cfg(feature = "service")]
 mod engine;
-/// The entry points that the fuzz targets in `fuzz/` run.
-#[cfg(any(all(test, feature = "service"), fuzzing))]
-pub mod fuzzing;
 #[cfg(feature = "service")]
 mod install;
 #[cfg(feature = "service")]
@@ -39,9 +36,6 @@ mod pipe;
 mod query;
 #[cfg(feature = "service")]
 mod record;
-/// A made-up drive to rehearse with.
-#[cfg(feature = "rehearsal")]
-pub mod rehearsal;
 #[cfg(feature = "service")]
 mod rough;
 #[cfg(feature = "service")]
@@ -63,15 +57,3 @@ pub use wanted::Test;
 
 /// The version of this crate. Setup updates a service that is older.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// Removes a file or folder that a test made, with everything in it, if it is there. A test calls this before it
-/// starts, for what an earlier run left, and when it ends. What can't be removed, as when something still has it
-/// open, stays in the temp folder and changes no test's result.
-#[cfg(all(test, feature = "service"))]
-pub(crate) fn remove_test_files(path: &std::path::Path) {
-    let _ = if path.is_dir() {
-        std::fs::remove_dir_all(path)
-    } else {
-        std::fs::remove_file(path)
-    };
-}
