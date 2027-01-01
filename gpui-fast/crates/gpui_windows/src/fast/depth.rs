@@ -1,8 +1,8 @@
 //! A D32 depth surface costs four bytes per physical pixel in every window.
-//! On a hardware adapter the painter's-order path used by layer tiles also
-//! draws an ordinary 2D scene: draw opaque rectangles in the regular quad
-//! pass and omit the reverse opaque pre-pass and its depth surface.
-//! Software rasterization keeps early depth rejection for large opaque fills.
+//! The painter's-order path used by layer tiles also draws an ordinary 2D
+//! scene: draw opaque rectangles in the regular quad pass and omit the reverse
+//! opaque pre-pass and its depth surface. RSExplorer does so on software
+//! adapters too: with the pre-pass, WARP often left out all that came after it.
 //! GPUI_DEPTH_PREPASS=1 or 0 forces either path for comparison.
 use anyhow::Result;
 use windows::Win32::Graphics::Direct3D11::{
@@ -23,8 +23,7 @@ fn wanted(devices: &DirectXRendererDevices) -> bool {
             // SAFETY: queries on the renderer's live device and adapter.
             let capturing = devices.annotation.as_ref()
                 .is_some_and(|a| unsafe { a.GetStatus().as_bool() });
-            capturing || unsafe { devices.adapter.GetDesc1() }
-                .map_or(true, |desc| crate::fast::occlusion::is_software_adapter(&desc))
+            capturing
         }
     }
 }
