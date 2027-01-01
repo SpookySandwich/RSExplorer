@@ -336,7 +336,7 @@ pub(crate) fn registered() -> io::Result<bool> {
 }
 
 /// Returning false includes Escape, the close button, and the default No.
-fn confirm(owner: Option<HWND>, restoring: bool, exe: &Path) -> io::Result<bool> {
+fn confirm(owner: Option<HWND>, restoring: bool) -> io::Result<bool> {
     use windows::{
         Win32::UI::Controls::{
             TASKDIALOGCONFIG, TDCBF_NO_BUTTON, TDCBF_YES_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION,
@@ -350,11 +350,11 @@ fn confirm(owner: Option<HWND>, restoring: bool, exe: &Path) -> io::Result<bool>
     } else {
         Text::DefaultUseAsk
     }));
-    let body = if restoring {
-        HSTRING::from(tr(Text::DefaultRestoreText))
+    let body = HSTRING::from(tr(if restoring {
+        Text::DefaultRestoreText
     } else {
-        HSTRING::from(trf(Text::DefaultUseText, &[&exe.display()]))
-    };
+        Text::DefaultUseText
+    }));
     let config = TASKDIALOGCONFIG {
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
         hwndParent: owner.unwrap_or_default(),
@@ -387,7 +387,7 @@ fn prompt(owner: Option<HWND>, restore_only: bool) -> io::Result<bool> {
         };
         return Ok(false);
     }
-    if !confirm(owner, registered, &exe)? {
+    if !confirm(owner, registered)? {
         return Ok(false);
     }
     crate::shell::capture::allow_operation("Change default file manager")
