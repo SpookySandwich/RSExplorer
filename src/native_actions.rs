@@ -277,18 +277,12 @@ pub(crate) fn execute(request: Request, owner_hwnd: Option<isize>) -> Result<(),
         Request::Properties(path) if crate::shell::items::name(&path).is_some() => {
             crate::shell::items::invoke_and_stay(vec![path], "properties".into(), owner)
         }
-        Request::Properties(path) => {
-            crate::shell::items::run_and_stay(owner, move |owner| properties(&path, owner))
-        }
+        Request::Properties(path) => crate::shell::items::run_and_stay(owner, move |owner| {
+            properties(&path, PCWSTR::null(), owner)
+        }),
         Request::Customize(path) => crate::shell::items::run_and_stay(owner, move |owner| {
-            use windows::Win32::UI::Shell::{SHOP_FILEPATH, SHObjectProperties};
-            let path = shell_path(&path)?;
             // Windows knows the page by this name in every language.
-            unsafe {
-                SHObjectProperties(owner, SHOP_FILEPATH, PCWSTR(path.as_ptr()), w!("Customize"))
-            }
-            .ok()
-            .map_err(|error| dialog_error("Could not show the folder's properties", error))
+            properties(&path, w!("Customize"), owner)
         }),
         Request::PropertiesMany(paths) => {
             crate::shell::items::invoke_and_stay(paths, "properties".into(), owner)
@@ -555,19 +549,13 @@ fn folder_options(owner: Option<HWND>) -> Result<(), String> {
     Ok(())
 }
 
-fn properties(path: &Path, owner: Option<HWND>) -> Result<(), String> {
+/// The sheet of what is on the disk there, opened at a page if one is named. The user's own folder is
+/// a place on the desktop too, and that one's "properties" command fails.
+fn properties(path: &Path, page: PCWSTR, owner: Option<HWND>) -> Result<(), String> {
+    use windows::Win32::UI::Shell::{SHOP_FILEPATH, SHObjectProperties};
     let path = shell_path(path)?;
-    let mut info = SHELLEXECUTEINFOW {
-        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        // Use the item's context-menu handler and finish invocation before the worker exits.
-        fMask: SEE_MASK_INVOKEIDLIST | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
-        hwnd: owner.unwrap_or_default(),
-        lpVerb: w!("properties"),
-        lpFile: PCWSTR(path.as_ptr()),
-        nShow: SW_SHOWNORMAL.0,
-        ..Default::default()
-    };
-    unsafe { ShellExecuteExW(&mut info) }
+    unsafe { SHObjectProperties(owner, SHOP_FILEPATH, PCWSTR(path.as_ptr()), page) }
+        .ok()
         .map_err(|error| dialog_error("Could not show the item properties", error))
 }
 
