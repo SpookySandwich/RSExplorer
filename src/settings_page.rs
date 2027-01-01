@@ -227,6 +227,24 @@ fn automatic_updates<E: Render + 'static>(page: &Page<E>, cx: &App) -> Option<An
     )
 }
 
+/// For people who can't reach GitHub.
+fn update_proxy<E: Render + 'static>(page: &Page<E>, cx: &App) -> Option<AnyElement> {
+    let updates = update::shared(cx)?;
+    let on = updates.read(cx).proxy();
+    let title = tr(Text::GitHubProxy);
+    let switch = page.switch("update-proxy", title, on, true, move |_, cx| {
+        updates.update(cx, |updates, cx| updates.set_proxy(!on, cx));
+    });
+    Some(
+        page.card(
+            Card::new("update-proxy-card", title)
+                .glyph(Icon::Globe)
+                .detail(tr(Text::GitHubProxyText))
+                .control(switch),
+        ),
+    )
+}
+
 /// The row under the version: what is known of a newer one, and what can be done about it.
 fn updates_row<E: Render + 'static>(page: &Page<E>, cx: &App) -> Option<Card> {
     use update::State;
@@ -298,6 +316,7 @@ pub(crate) fn render(
     let integration = group(tr(Text::WindowsIntegration))
         .children(setup_cards(&state, &page, cx))
         .children(automatic_updates(&page, cx))
+        .children(update_proxy(&page, cx))
         .child(
             page.card(
                 Card::new("folder-options", tr(Text::FolderOptions))

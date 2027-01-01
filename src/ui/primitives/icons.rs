@@ -56,6 +56,7 @@ windows_icons! {
         PinOutline => "\u{E718}",
         AddressMore => "\u{E712}",
         Refresh => "\u{E72C}",
+        Globe => "\u{E774}",
         SearchClear => "\u{E711}",
         SearchSubmit => "\u{E721}",
         ExternalLink => "\u{E8A7}",

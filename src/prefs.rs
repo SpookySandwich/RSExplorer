@@ -210,6 +210,7 @@ pub(crate) struct Preferences {
     pub(crate) show_file_extensions: bool,
     welcome_complete: bool,
     pub(crate) automatic_updates: bool,
+    pub(crate) update_proxy: bool,
     pub(crate) sort: SortSpec,
     pub(crate) folder_view: FolderView,
     pub(crate) window: Option<Placement>,
@@ -249,6 +250,7 @@ impl Default for Preferences {
             show_file_extensions: !crate::listing::explorer_flag("HideFileExt"),
             welcome_complete: false,
             automatic_updates: false,
+            update_proxy: false,
             sort: SortSpec::default(),
             folder_view: FolderView::default(),
             window: None,
@@ -285,6 +287,10 @@ pub(crate) fn save_show_file_extensions(show_file_extensions: bool) {
 
 pub(crate) fn save_automatic_updates(automatic: bool) {
     enqueue(Change::AutomaticUpdates(automatic));
+}
+
+pub(crate) fn save_update_proxy(proxy: bool) {
+    enqueue(Change::UpdateProxy(proxy));
 }
 
 pub(crate) fn save_window(place: Placement) {
@@ -326,6 +332,7 @@ enum Change {
     ShowHidden(bool),
     ShowFileExtensions(bool),
     AutomaticUpdates(bool),
+    UpdateProxy(bool),
     Window(Placement),
     WelcomeComplete,
     Folder(PathBuf, folders::View),
@@ -354,6 +361,7 @@ struct Updates {
     show_hidden: Option<bool>,
     show_file_extensions: Option<bool>,
     automatic_updates: Option<bool>,
+    update_proxy: Option<bool>,
     window: Option<Placement>,
     welcome_complete: bool,
     folders: folders::Book,
@@ -434,6 +442,9 @@ fn start_writer(directory: PathBuf) -> io::Result<mpsc::Sender<Request>> {
                         Request::Save(Change::AutomaticUpdates(automatic)) => {
                             pending.automatic_updates = Some(automatic);
                         }
+                        Request::Save(Change::UpdateProxy(proxy)) => {
+                            pending.update_proxy = Some(proxy);
+                        }
                         Request::Save(Change::Window(place)) => pending.window = Some(place),
                         Request::Save(Change::WelcomeComplete) => pending.welcome_complete = true,
                         Request::Save(Change::Folder(path, view)) => {
@@ -501,6 +512,7 @@ fn write_updates(directory: &Path, updates: Updates) -> io::Result<()> {
         && updates.show_hidden.is_none()
         && updates.show_file_extensions.is_none()
         && updates.automatic_updates.is_none()
+        && updates.update_proxy.is_none()
         && updates.window.is_none()
         && !updates.welcome_complete
         && updates.folders.empty()
@@ -536,6 +548,9 @@ fn write_updates(directory: &Path, updates: Updates) -> io::Result<()> {
     }
     if let Some(automatic) = updates.automatic_updates {
         updated.automatic_updates = automatic;
+    }
+    if let Some(proxy) = updates.update_proxy {
+        updated.update_proxy = proxy;
     }
     if updates.window.is_some() {
         updated.window = updates.window;
@@ -596,6 +611,7 @@ fn decode(text: &str) -> io::Result<Preferences> {
             ("show_file_extensions", "false") => preferences.show_file_extensions = false,
             ("welcome_complete", "true") => preferences.welcome_complete = true,
             ("automatic_updates", "true") => preferences.automatic_updates = true,
+            ("update_proxy", "true") => preferences.update_proxy = true,
             ("sort_column", id) => {
                 if let Some(field) = SortColumn::parse(id) {
                     preferences.sort.column = field;
@@ -640,6 +656,7 @@ fn encode(preferences: &Preferences) -> String {
     );
     let _ = writeln!(data, "welcome_complete={}", preferences.welcome_complete);
     let _ = writeln!(data, "automatic_updates={}", preferences.automatic_updates);
+    let _ = writeln!(data, "update_proxy={}", preferences.update_proxy);
     if let Some(place) = &preferences.window {
         let _ = writeln!(data, "window={place}");
     }

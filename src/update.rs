@@ -73,7 +73,11 @@ fn installed() -> Option<bool> {
 }
 
 fn source() -> Option<(Source, bool)> {
-    let source = |releases| Source { releases, key: KEY };
+    let source = |releases| Source {
+        releases,
+        key: KEY,
+        proxy: false,
+    };
     // The comparison build can be given releases of its own.
     #[cfg(feature = "comparison")]
     if let Ok(releases) = std::env::var("RSEXPLORER_COMPARE_RELEASES") {
@@ -83,13 +87,13 @@ fn source() -> Option<(Source, bool)> {
 }
 
 /// Called once, by the process that opens every window.
-pub(crate) fn start(automatic: bool, cx: &mut App) {
+pub(crate) fn start(automatic: bool, proxy: bool, cx: &mut App) {
     let Some((source, everyone)) = source() else {
         return;
     };
     let updates = cx.new(|cx| {
         let mut updates = Updates {
-            source,
+            source: Source { proxy, ..source },
             everyone,
             automatic,
             state: State::Idle,
@@ -192,6 +196,17 @@ impl Ready {
 impl Updates {
     pub(crate) fn automatic(&self) -> bool {
         self.automatic
+    }
+
+    /// Whether the proxy is used where GitHub can't be reached.
+    pub(crate) fn proxy(&self) -> bool {
+        self.source.proxy
+    }
+
+    pub(crate) fn set_proxy(&mut self, proxy: bool, cx: &mut Context<Self>) {
+        self.source.proxy = proxy;
+        prefs::save_update_proxy(proxy);
+        cx.refresh_windows();
     }
 
     pub(crate) fn state(&self) -> &State {

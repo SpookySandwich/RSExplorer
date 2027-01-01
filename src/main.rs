@@ -189,7 +189,8 @@ fn main() -> std::io::Result<()> {
         // Other restored tabs still wait for the user to visit them.
         let preferences = prefs::load();
         prefs::init(&preferences);
-        let automatic_updates = preferences.automatic_updates;
+        let (automatic_updates, update_proxy) =
+            (preferences.automatic_updates, preferences.update_proxy);
         let preferences = activate.then_some(preferences);
         let opening = window.prepare(preferences.as_ref());
         let home = window.shows_home(preferences.as_ref());
@@ -199,7 +200,7 @@ fn main() -> std::io::Result<()> {
                 .expect("failed to open the RSExplorer window");
             if let Some(listener) = listener {
                 listener.run(cx);
-                update::start(automatic_updates, cx);
+                update::start(automatic_updates, update_proxy, cx);
             }
         })?;
         if activate {

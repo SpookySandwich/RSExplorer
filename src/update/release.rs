@@ -15,11 +15,16 @@ use windows::Win32::{
     Storage::FileSystem::FILE_SHARE_READ,
 };
 
+/// A service of somebody else's that passes on what GitHub has. The signature tells whether it did.
+const PROXY: &str = "https://gh-proxy.com/";
+
 /// Where the releases are, and the key that signs them.
 #[derive(Clone, Copy)]
 pub(super) struct Source {
     pub(super) releases: &'static str,
     pub(super) key: &'static str,
+    /// Whether to go through the proxy if GitHub can't be reached.
+    pub(super) proxy: bool,
 }
 
 pub(super) struct Release {
@@ -67,24 +72,35 @@ impl Release {
 }
 
 impl Source {
+    /// Gets something from the releases, which `get` is given the address of.
+    fn reach<T>(&self, mut get: impl FnMut(&str) -> io::Result<T>) -> io::Result<T> {
+        let direct = get(self.releases);
+        match &direct {
+            Err(error) if self.proxy => {
+                crate::log::line(format_args!("trying the proxy: {error}"));
+                get(&format!("{PROXY}{}", self.releases))
+            }
+            _ => direct,
+        }
+    }
+
     /// The newest release, if it is newer than `current`. Nothing is to be believed of it before [`Self::open`].
     pub(super) fn newer(&self, current: &str) -> io::Result<Option<Release>> {
-        let url = format!(
-            "{}/latest/download/RSExplorer-setup.exe.minisig",
-            self.releases
-        );
-        let mut text = Vec::new();
-        http::get(&url, 4 << 10, |part| {
-            text.extend_from_slice(part);
-            Ok(())
-        })?;
-        let release = std::str::from_utf8(&text)
-            .ok()
-            .and_then(Release::read)
-            .ok_or_else(|| {
-                let detail = "The release has no signature of RSExplorer's";
-                io::Error::other(windows_error(ERROR_INVALID_DATA, detail))
+        let release = self.reach(|releases| {
+            let url = format!("{releases}/latest/download/RSExplorer-setup.exe.minisig");
+            let mut text = Vec::new();
+            http::get(&url, 4 << 10, |part| {
+                text.extend_from_slice(part);
+                Ok(())
             })?;
+            std::str::from_utf8(&text)
+                .ok()
+                .and_then(Release::read)
+                .ok_or_else(|| {
+                    let detail = "The release has no signature of RSExplorer's";
+                    io::Error::other(windows_error(ERROR_INVALID_DATA, detail))
+                })
+        })?;
         Ok(older(current, &release.version).then_some(release))
     }
 
@@ -98,14 +114,16 @@ impl Source {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => fs::create_dir_all(folder)?,
         }
-        let url = format!(
-            "{}/download/v{}/RSExplorer-setup.exe",
-            self.releases, release.version
-        );
-        let mut file = File::create(&path)?;
-        http::get(&url, 256 << 20, |part| file.write_all(part))?;
-        drop(file);
-        self.open(release, &path)?;
+        self.reach(|releases| {
+            let url = format!(
+                "{releases}/download/v{}/RSExplorer-setup.exe",
+                release.version
+            );
+            let mut file = File::create(&path)?;
+            http::get(&url, 256 << 20, |part| file.write_all(part))?;
+            drop(file);
+            self.open(release, &path)
+        })?;
         Ok(path)
     }
 
