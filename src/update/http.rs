@@ -36,7 +36,10 @@ impl Drop for Handle {
 /// Windows has no words of its own for most of what WinHTTP reports.
 fn unreachable(error: windows::core::Error) -> io::Error {
     let detail = format!("The server could not be reached: {error:?}");
-    io::Error::other(windows_error(ERROR_NETWORK_UNREACHABLE, &detail))
+    io::Error::new(
+        io::ErrorKind::NetworkUnreachable,
+        windows_error(ERROR_NETWORK_UNREACHABLE, &detail),
+    )
 }
 
 /// Hands what is at `url` to `each`, piece by piece. Redirections are followed, never from HTTPS to HTTP.

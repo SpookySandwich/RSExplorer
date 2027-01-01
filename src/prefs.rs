@@ -250,7 +250,7 @@ impl Default for Preferences {
             show_file_extensions: !crate::listing::explorer_flag("HideFileExt"),
             welcome_complete: false,
             automatic_updates: false,
-            update_proxy: false,
+            update_proxy: true,
             sort: SortSpec::default(),
             folder_view: FolderView::default(),
             window: None,
@@ -611,7 +611,7 @@ fn decode(text: &str) -> io::Result<Preferences> {
             ("show_file_extensions", "false") => preferences.show_file_extensions = false,
             ("welcome_complete", "true") => preferences.welcome_complete = true,
             ("automatic_updates", "true") => preferences.automatic_updates = true,
-            ("update_proxy", "true") => preferences.update_proxy = true,
+            ("update_proxy", "false") => preferences.update_proxy = false,
             ("sort_column", id) => {
                 if let Some(field) = SortColumn::parse(id) {
                     preferences.sort.column = field;

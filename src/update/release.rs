@@ -76,7 +76,7 @@ impl Source {
     fn reach<T>(&self, mut get: impl FnMut(&str) -> io::Result<T>) -> io::Result<T> {
         let direct = get(self.releases);
         match &direct {
-            Err(error) if self.proxy => {
+            Err(error) if self.proxy && error.kind() == io::ErrorKind::NetworkUnreachable => {
                 crate::log::line(format_args!("trying the proxy: {error}"));
                 get(&format!("{PROXY}{}", self.releases))
             }
