@@ -79,9 +79,9 @@ function Get-Version([string] $Path) { $i = [Diagnostics.FileVersionInfo]::GetVe
 function Get-Program { Get-Process RSExplorer -ErrorAction Ignore | Where-Object Path -eq $program }
 function Get-Browser { [Screen]::Windows() | Where-Object Class -eq 'GpuiFast::Window' }
 function Get-Text([string] $Name, [string] $Message) {
-    # The words of a page, from the translation that Inno Setup brings.
+    # The words of a page, from the translation that Inno Setup brings. The Windows 11 style shows "Next >" without the arrow.
     $file = $Name -eq 'en' ? 'Default.isl' : "Languages/$(@{ zh_CN = 'ChineseSimplified'; zh_TW = 'ChineseTraditional'; ja = 'Japanese'; ko = 'Korean' }[$Name]).isl"
-    [regex]::Match((Get-Content -LiteralPath (Join-Path $inno $file) -Raw), "(?m)^$Message=(.*?)\r?$").Groups[1].Value
+    [regex]::Match((Get-Content -LiteralPath (Join-Path $inno $file) -Raw), "(?m)^$Message=(.*?)( >)?\r?$").Groups[1].Value
 }
 
 function Get-Registry([string] $Path) {
