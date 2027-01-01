@@ -79,6 +79,8 @@ try {
     Set-Content -LiteralPath "$stage/licenses/Dependencies.txt" -Value $notices -NoNewline -Encoding utf8NoBOM
     # LICENSE-APACHE in a Windows checkout can be a text file containing only a symlink target.
     Copy-Item -LiteralPath "$root/gpui-fast/LICENSE" -Destination "$stage/licenses/GPUI-Fast.txt"
+    # The stand-ins for icons that Windows lacks.
+    Copy-Item -LiteralPath "$root/assets/icons/LICENSE" -Destination "$stage/licenses/Fluent-UI-System-Icons.txt"
     # The search service is made from glint.
     Copy-Item -LiteralPath "$root/rsexplorer-index/LICENSE-glint.txt" -Destination "$stage/licenses/glint.txt"
     # The standard library is part of every Rust program. rustc carries the notices of its own version.

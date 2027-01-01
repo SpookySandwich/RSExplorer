@@ -15,6 +15,13 @@ pub(crate) enum Palette {
     ContrastWhite,
 }
 
+/// The color of a stand-in, which has only one. Explorer's own have up to two.
+#[derive(Clone, Copy)]
+pub(crate) enum Tint {
+    Ink,
+    Blue,
+}
+
 impl Palette {
     pub(crate) fn for_display(dark: bool, contrast: bool) -> Self {
         match (dark, contrast) {
@@ -32,6 +39,19 @@ impl Palette {
             Self::ContrastBlack => "contrast-black",
             Self::ContrastWhite => "contrast-white",
         }
+    }
+
+    /// Colors a stand-in as Explorer's own artwork for this theme is.
+    pub(crate) fn paint(self, svg: &str, tint: Tint) -> String {
+        let color = match (self, tint) {
+            (Self::Dark, Tint::Ink) => "#E0DFDF",
+            (Self::Dark, Tint::Blue) => "#4CC2FF",
+            (Self::Light, Tint::Ink) => "#555555",
+            (Self::Light, Tint::Blue) => "#0078D4",
+            (Self::ContrastBlack, _) => "#FFFFFF",
+            (Self::ContrastWhite, _) => "#000000",
+        };
+        svg.replacen("<svg ", &format!("<svg fill=\"{color}\" "), 1)
     }
 
     pub(crate) fn read(self, name: &str) -> io::Result<Vec<u8>> {

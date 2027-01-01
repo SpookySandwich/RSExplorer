@@ -66,7 +66,6 @@ DefaultFailed = "无法将 RSExplorer 设为默认文件管理器。已还原以
 DefaultSkipped = "注册后，部分 Windows 设置已被更改。这些设置将保持不变。"
 DefaultRestoreFailed = "RSExplorer · 还原失败"
 DefaultBadPath = "请使用不含 % 或引号的固定安装路径。"
-MissingResource = "RSExplorer 无法加载所需的 Windows 11 资源，需要关闭。"
 CloseTabButton = "关闭标签页"
 AddNewTab = "添加新标签页"
 CustomizeFolder = "自定义文件夹..."

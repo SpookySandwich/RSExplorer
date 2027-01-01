@@ -347,7 +347,6 @@ DefaultFailed = "Couldn’t make RSExplorer the default file manager. Your previ
 DefaultSkipped = "Some Windows settings changed after registration. Those routes were left untouched."
 DefaultRestoreFailed = "RSExplorer · Restore failed"
 DefaultBadPath = "Use a permanent installation path without % or quotes."
-MissingResource = "RSExplorer couldn’t load a required Windows 11 resource and needs to close."
 InvalidName = "A file name can't contain any of the following characters:\n\t \\ / : * ? \" < > |"
 NewTip = "Create a new item in the current location."
 DetailsPaneTip = "Show or hide the details pane."

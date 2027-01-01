@@ -20,6 +20,7 @@ $sources = @{
     'rsexplorer-index.exe' = "$Build/rsexplorer-index.exe"
     'LICENSE.txt' = "$root/LICENSE"
     'licenses/GPUI-Fast.txt' = "$root/gpui-fast/LICENSE"
+    'licenses/Fluent-UI-System-Icons.txt' = "$root/assets/icons/LICENSE"
     'licenses/glint.txt' = "$root/rsexplorer-index/LICENSE-glint.txt"
     'licenses/Rust-standard-library.html' = Join-Path (rustc --print sysroot) 'share/doc/rust/COPYRIGHT-library.html'
 }

@@ -66,7 +66,6 @@ DefaultFailed = "RSExplorer를 기본 파일 관리자로 설정할 수 없습�
 DefaultSkipped = "등록 후 일부 Windows 설정이 변경되었습니다. 해당 설정은 그대로 두었습니다."
 DefaultRestoreFailed = "RSExplorer · 복원 실패"
 DefaultBadPath = "% 또는 따옴표가 없는 고정 설치 경로를 사용하세요."
-MissingResource = "필요한 Windows 11 리소스를 로드할 수 없어 RSExplorer를 닫아야 합니다."
 CloseTabButton = "탭 닫기"
 AddNewTab = "새 탭 추가"
 CustomizeFolder = "이 폴더 사용자 지정..."

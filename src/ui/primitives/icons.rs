@@ -1,8 +1,12 @@
 //! Windows 11 controls use system font glyphs. Explorer commands use the
-//! current Windows theme's image files. Each icon has a single source.
+//! current Windows theme's image files. Not every version of Windows has all of those, so each
+//! has a stand-in from Microsoft's Fluent UI System Icons, in `assets/icons`.
 use std::sync::Arc;
 
-use crate::{fluent::Theme, shell::artwork::Palette};
+use crate::{
+    fluent::Theme,
+    shell::artwork::{Palette, Tint},
+};
 use gpui::{
     AnyElement, App, Asset, DevicePixels, IntoElement, ParentElement, RenderImage, RenderOnce,
     Rgba, Styled, SvgRenderer, SvgSize, Window, div, img, px, rgb, size,
@@ -10,13 +14,19 @@ use gpui::{
 
 enum Source {
     Symbol(&'static str),
-    Image(&'static str),
+    Image(Artwork),
+}
+
+struct Artwork {
+    file: &'static str,
+    stand_in: &'static str,
+    tint: Tint,
 }
 
 macro_rules! windows_icons {
     (symbols { $($symbol:ident => $code:literal,)* }
-     images  { $($image:ident => $file:literal,)* }) => {
-        #[derive(Clone, Copy, Debug)]
+     images  { $($image:ident => $file:literal, $stand_in:literal, $tint:ident;)* }) => {
+        #[derive(Clone, Copy, Debug, Hash)]
         pub(crate) enum Icon {
             $($symbol,)*
             $($image,)*
@@ -26,7 +36,11 @@ macro_rules! windows_icons {
             fn source(self) -> Source {
                 match self {
                     $(Self::$symbol => Source::Symbol($code),)*
-                    $(Self::$image => Source::Image($file),)*
+                    $(Self::$image => Source::Image(Artwork {
+                        file: $file,
+                        stand_in: include_str!(concat!("../../../assets/icons/", $stand_in, ".svg")),
+                        tint: Tint::$tint,
+                    }),)*
                 }
             }
 
@@ -67,97 +81,97 @@ windows_icons! {
         PinFilled => "\u{E841}",
     }
     images {
-        Cut => "windows.cut.svg",
-        Copy => "windows.copy.svg",
-        Paste => "windows.paste.svg",
-        Rename => "windows.rename.svg",
-        Share => "Windows.ModernShare.svg",
-        Delete => "windows.ribbondelete.svg",
-        Sort => "windows.sortbycolumn.svg",
-        ViewGrid => "windows.iconsize.tile.svg",
-        ViewExtraLarge => "windows.iconsize.extralarge.svg",
-        ViewLarge => "windows.iconsize.large.svg",
-        ViewMedium => "windows.iconsize.medium.svg",
-        ViewSmall => "windows.iconsize.smallicon.svg",
-        ViewList => "windows.iconsize.list.svg",
-        ViewDetails => "windows.iconsize.details.svg",
-        ViewContent => "windows.iconsize.content.svg",
-        MenuDetailsPane => "windows.previewpane.svg",
-        MenuPreviewPane => "windows.readingpane.svg",
-        MenuPin => "windows.pintohome.svg",
-        SetWallpaper => "windows.setdesktopwallpaper.svg",
-        RotateLeft => "windows.rotate270.svg",
-        RotateRight => "windows.rotate90.svg",
-        Favorite => "windows.quickaccess.svg",
-        SendToPhone => "windows.sendtomyphone.svg",
-        Undo => "windows.undo.svg",
-        Redo => "windows.redo.svg",
-        Extract => "windows.compressedfile.extract.svg",
-        AiActions => "windows.aiactions.svg",
-        RunAsAdministrator => "RunAsAdmin.svg",
-        RunWithPowerShell => "windows.powershell.run.svg",
-        Install => "windows.install.svg",
-        Eject => "windows.eject.svg",
-        PasteShortcut => "windows.pasteshortcut.svg",
-        MenuUnpin => "windows.unpinfromstartscreen.svg",
-        MenuRemove => "windows.close.svg",
-        MenuSelectAll => "windows.selectall.svg",
-        MenuSelectNone => "windows.selectnone.svg",
-        MenuInvert => "windows.invertselection.svg",
-        MenuProperties => "windows.properties.svg",
-        MenuOptions => "windows.folderoptions.svg",
-        MenuExtensions => "windows.showfileextensions.svg",
-        MenuHidden => "windows.showhiddenfiles.svg",
-        MenuOpenFolder => "windows.openfolder.svg",
-        KeepOffline => "MakeAvailableOffline.svg",
-        FreeSpace => "MakeAvailableOnline.svg",
-        MenuOpenTab => "windows.opennewtab.svg",
-        WindowNew => "windows.opennewwindow.svg",
-        MenuOpenWith => "windows.openwith.svg",
-        MenuCopyPath => "windows.copyaspath.svg",
-        MenuGroupBy => "windows.groupbycolumn.svg",
-        MenuNew => "windows.newitem.svg",
-        MenuMore => "expandtoclassic.svg",
-        MenuExpand => "windows.expand.svg",
-        MenuCollapse => "windows.collapse.svg",
-        MenuNetworkLocation => "windows.addnetworklocation.svg",
-        MenuMapDrive => "windows.mapnetworkdrive.svg",
-        MenuDisconnectDrive => "windows.disconnectnetworkdrive.svg",
-        MenuFormat => "windows.diskformat.svg",
-        MenuCleanUp => "windows.cleanup.svg",
-        MenuOptimize => "windows.defragment.svg",
-        MenuMediaServer => "windows.addmediaserver.svg",
-        MenuCompress => "Windows.Zip.Action.svg",
-        MenuPinStart => "PinToStartScreen.svg",
-        HomeFilter => "windows.ribbonfiltercommand.svg",
-        PlaceNetwork => "addressbar.network.svg",
-        PlaceHome => "addressbar.home.svg",
-        PlaceGallery => "addressbar.gallery.svg",
-        PlaceDesktop => "addressbar.desktop.svg",
-        NavigationPane => "windows.navpane.svg",
-        Compact => "windows.compactmode.svg",
-        Checkboxes => "windows.selectioncheckboxes.svg",
-        SearchDate => "windows.searchfilterdate.svg",
-        SearchKind => "windows.searchfilterkind.svg",
-        SearchSize => "windows.searchfiltersize.svg",
-        SearchCurrent => "windows.searchoptionshallow.svg",
-        SearchSubfolders => "windows.searchoptiondeep.svg",
-        SearchContents => "windows.searchoptioncontents.svg",
-        SearchSystem => "windows.searchoptionsystem.svg",
-        SearchArchives => "windows.searchoptioncompressed.svg",
-        SearchIndexed => "windows.changeindexedlocations.svg",
-        SearchOptions => "SearchAdvancedOptions.svg",
-        CloseSearch => "windows.searchclosetab.svg",
-        GalleryFilter => "windows.galleryfiltercommand.svg",
-        GalleryManage => "windows.gallerymanagelocationscommand.svg",
-        AddPhone => "windows.addphone.svg",
-        NoRecent => "Home.EmptyStateNoRecent.svg",
-        NoFavorites => "Home.EmptyStateNoFavorites.svg",
-        NoShared => "Home.EmptyStateNoShared.svg",
-        ActiveFilter => "windows.ribbonselectedfiltercommand.svg",
-        RecycleBin => "windows.recyclebin.empty.svg",
-        RestoreSelected => "windows.recyclebin.restoreitems.svg",
-        RestoreAll => "windows.recyclebin.restoreall.svg",
+        Cut => "windows.cut.svg", "cut_16_regular", Ink;
+        Copy => "windows.copy.svg", "copy_16_regular", Ink;
+        Paste => "windows.paste.svg", "clipboard_paste_16_regular", Ink;
+        Rename => "windows.rename.svg", "rename_16_regular", Ink;
+        Share => "Windows.ModernShare.svg", "share_16_regular", Ink;
+        Delete => "windows.ribbondelete.svg", "delete_16_regular", Ink;
+        Sort => "windows.sortbycolumn.svg", "arrow_sort_16_regular", Ink;
+        ViewGrid => "windows.iconsize.tile.svg", "apps_list_detail_20_regular", Ink;
+        ViewExtraLarge => "windows.iconsize.extralarge.svg", "maximize_16_regular", Ink;
+        ViewLarge => "windows.iconsize.large.svg", "square_16_regular", Ink;
+        ViewMedium => "windows.iconsize.medium.svg", "grid_16_regular", Ink;
+        ViewSmall => "windows.iconsize.smallicon.svg", "grid_dots_16_regular", Ink;
+        ViewList => "windows.iconsize.list.svg", "text_column_two_20_regular", Ink;
+        ViewDetails => "windows.iconsize.details.svg", "text_align_justify_20_regular", Ink;
+        ViewContent => "windows.iconsize.content.svg", "apps_list_20_regular", Ink;
+        MenuDetailsPane => "windows.previewpane.svg", "panel_right_16_regular", Ink;
+        MenuPreviewPane => "windows.readingpane.svg", "panel_right_contract_16_regular", Ink;
+        MenuPin => "windows.pintohome.svg", "pin_16_regular", Blue;
+        SetWallpaper => "windows.setdesktopwallpaper.svg", "wallpaper_20_regular", Ink;
+        RotateLeft => "windows.rotate270.svg", "arrow_rotate_counterclockwise_16_regular", Ink;
+        RotateRight => "windows.rotate90.svg", "arrow_rotate_clockwise_16_regular", Ink;
+        Favorite => "windows.quickaccess.svg", "star_16_regular", Blue;
+        SendToPhone => "windows.sendtomyphone.svg", "phone_16_regular", Blue;
+        Undo => "windows.undo.svg", "arrow_undo_16_regular", Blue;
+        Redo => "windows.redo.svg", "arrow_redo_16_regular", Blue;
+        Extract => "windows.compressedfile.extract.svg", "folder_arrow_up_16_regular", Ink;
+        AiActions => "windows.aiactions.svg", "sparkle_16_regular", Blue;
+        RunAsAdministrator => "RunAsAdmin.svg", "shield_16_regular", Ink;
+        RunWithPowerShell => "windows.powershell.run.svg", "window_console_20_regular", Ink;
+        Install => "windows.install.svg", "arrow_download_16_regular", Blue;
+        Eject => "windows.eject.svg", "arrow_eject_20_regular", Blue;
+        PasteShortcut => "windows.pasteshortcut.svg", "clipboard_link_16_regular", Ink;
+        MenuUnpin => "windows.unpinfromstartscreen.svg", "pin_off_16_regular", Ink;
+        MenuRemove => "windows.close.svg", "dismiss_16_regular", Blue;
+        MenuSelectAll => "windows.selectall.svg", "select_all_on_16_regular", Ink;
+        MenuSelectNone => "windows.selectnone.svg", "grid_16_regular", Ink;
+        MenuInvert => "windows.invertselection.svg", "checkbox_indeterminate_16_regular", Ink;
+        MenuProperties => "windows.properties.svg", "wrench_16_regular", Ink;
+        MenuOptions => "windows.folderoptions.svg", "settings_16_regular", Ink;
+        MenuExtensions => "windows.showfileextensions.svg", "document_16_regular", Ink;
+        MenuHidden => "windows.showhiddenfiles.svg", "eye_16_regular", Ink;
+        MenuOpenFolder => "windows.openfolder.svg", "folder_open_16_regular", Ink;
+        KeepOffline => "MakeAvailableOffline.svg", "cloud_arrow_down_16_regular", Ink;
+        FreeSpace => "MakeAvailableOnline.svg", "cloud_16_regular", Ink;
+        MenuOpenTab => "windows.opennewtab.svg", "tab_add_20_regular", Ink;
+        WindowNew => "windows.opennewwindow.svg", "open_16_regular", Ink;
+        MenuOpenWith => "windows.openwith.svg", "apps_list_20_regular", Ink;
+        MenuCopyPath => "windows.copyaspath.svg", "copy_arrow_right_16_regular", Ink;
+        MenuGroupBy => "windows.groupbycolumn.svg", "group_list_20_regular", Ink;
+        MenuNew => "windows.newitem.svg", "add_circle_16_regular", Ink;
+        MenuMore => "expandtoclassic.svg", "arrow_expand_16_regular", Ink;
+        MenuExpand => "windows.expand.svg", "add_square_16_regular", Ink;
+        MenuCollapse => "windows.collapse.svg", "subtract_square_16_regular", Ink;
+        MenuNetworkLocation => "windows.addnetworklocation.svg", "globe_add_20_regular", Ink;
+        MenuMapDrive => "windows.mapnetworkdrive.svg", "plug_connected_16_regular", Ink;
+        MenuDisconnectDrive => "windows.disconnectnetworkdrive.svg", "plug_disconnected_16_regular", Ink;
+        MenuFormat => "windows.diskformat.svg", "hard_drive_16_regular", Ink;
+        MenuCleanUp => "windows.cleanup.svg", "broom_16_regular", Ink;
+        MenuOptimize => "windows.defragment.svg", "arrow_sync_16_regular", Ink;
+        MenuMediaServer => "windows.addmediaserver.svg", "server_16_regular", Ink;
+        MenuCompress => "Windows.Zip.Action.svg", "folder_zip_16_regular", Ink;
+        MenuPinStart => "PinToStartScreen.svg", "pin_16_regular", Blue;
+        HomeFilter => "windows.ribbonfiltercommand.svg", "filter_16_regular", Ink;
+        PlaceNetwork => "addressbar.network.svg", "globe_16_regular", Ink;
+        PlaceHome => "addressbar.home.svg", "home_16_regular", Ink;
+        PlaceGallery => "addressbar.gallery.svg", "image_multiple_16_regular", Ink;
+        PlaceDesktop => "addressbar.desktop.svg", "desktop_16_regular", Ink;
+        NavigationPane => "windows.navpane.svg", "panel_left_16_regular", Ink;
+        Compact => "windows.compactmode.svg", "arrow_minimize_vertical_20_regular", Ink;
+        Checkboxes => "windows.selectioncheckboxes.svg", "checkbox_checked_16_regular", Ink;
+        SearchDate => "windows.searchfilterdate.svg", "calendar_edit_16_regular", Ink;
+        SearchKind => "windows.searchfilterkind.svg", "document_multiple_16_regular", Ink;
+        SearchSize => "windows.searchfiltersize.svg", "ruler_16_regular", Ink;
+        SearchCurrent => "windows.searchoptionshallow.svg", "folder_16_regular", Ink;
+        SearchSubfolders => "windows.searchoptiondeep.svg", "organization_16_regular", Ink;
+        SearchContents => "windows.searchoptioncontents.svg", "document_search_16_regular", Ink;
+        SearchSystem => "windows.searchoptionsystem.svg", "settings_16_regular", Ink;
+        SearchArchives => "windows.searchoptioncompressed.svg", "folder_zip_16_regular", Ink;
+        SearchIndexed => "windows.changeindexedlocations.svg", "search_settings_20_regular", Ink;
+        SearchOptions => "SearchAdvancedOptions.svg", "options_16_regular", Ink;
+        CloseSearch => "windows.searchclosetab.svg", "dismiss_16_regular", Blue;
+        GalleryFilter => "windows.galleryfiltercommand.svg", "filter_16_regular", Ink;
+        GalleryManage => "windows.gallerymanagelocationscommand.svg", "folder_list_16_regular", Ink;
+        AddPhone => "windows.addphone.svg", "phone_add_20_regular", Ink;
+        NoRecent => "Home.EmptyStateNoRecent.svg", "clock_48_regular", Ink;
+        NoFavorites => "Home.EmptyStateNoFavorites.svg", "star_48_regular", Ink;
+        NoShared => "Home.EmptyStateNoShared.svg", "people_48_regular", Ink;
+        ActiveFilter => "windows.ribbonselectedfiltercommand.svg", "filter_16_filled", Blue;
+        RecycleBin => "windows.recyclebin.empty.svg", "delete_16_regular", Ink;
+        RestoreSelected => "windows.recyclebin.restoreitems.svg", "arrow_hook_up_left_16_regular", Blue;
+        RestoreAll => "windows.recyclebin.restoreall.svg", "arrow_reset_20_regular", Blue;
     }
 }
 
@@ -194,7 +208,7 @@ pub(crate) fn icon(symbol: Icon, size: f32, color: Rgba) -> AnyElement {
             .text_color(color)
             .child(code)
             .into_any_element(),
-        Source::Image(file) => ExplorerGlyph { file, size }.into_any_element(),
+        Source::Image(_) => ExplorerGlyph { symbol, size }.into_any_element(),
     }
 }
 
@@ -217,28 +231,39 @@ pub(crate) fn pin_badge(theme: Theme, selected: bool) -> impl IntoElement {
 
 #[derive(Clone, Hash)]
 struct ExplorerAsset {
-    file: &'static str,
+    symbol: Icon,
     palette: Palette,
     pixels: i32,
 }
 
 impl ExplorerAsset {
-    fn new(file: &'static str, points: f32, window: &Window) -> Self {
+    fn new(symbol: Icon, points: f32, window: &Window) -> Self {
         let theme = Theme::for_window(window);
         Self {
-            file,
+            symbol,
             palette: Palette::for_display(theme.dark(), theme.contrast()),
             pixels: (points * window.scale_factor()).round().max(1.) as i32,
         }
     }
 
-    fn rasterize(&self, renderer: &SvgRenderer) -> std::io::Result<Arc<RenderImage>> {
-        let data = squared(self.palette.read(self.file)?);
-        let svg = renderer.parse_svg(&data).map_err(std::io::Error::other)?;
+    fn rasterize(&self, renderer: &SvgRenderer) -> Option<Arc<RenderImage>> {
+        let Source::Image(art) = self.symbol.source() else {
+            return None;
+        };
         let side = DevicePixels(self.pixels);
-        renderer
-            .render_parsed(&svg, SvgSize::Size(size(side, side)))
-            .map_err(std::io::Error::other)
+        let draw = |svg: Vec<u8>| {
+            let svg = renderer.parse_svg(&svg).map_err(std::io::Error::other)?;
+            renderer
+                .render_parsed(&svg, SvgSize::Size(size(side, side)))
+                .map_err(std::io::Error::other)
+        };
+        let windows = self.palette.read(art.file).map(squared).and_then(draw);
+        windows
+            .or_else(|error| {
+                crate::log::line(format_args!("no {} from Windows: {error}", art.file));
+                draw(self.palette.paint(art.stand_in, art.tint).into_bytes())
+            })
+            .ok()
     }
 }
 
@@ -288,45 +313,35 @@ pub(crate) fn prepare_toolbar(window: &Window, cx: &mut App) {
         Icon::Sort,
         Icon::ViewDetails,
     ] {
-        if let Source::Image(file) = symbol.source() {
-            let _ = cx.fetch_asset::<ExplorerAsset>(&ExplorerAsset::new(file, 16., window));
-        }
+        let _ = cx.fetch_asset::<ExplorerAsset>(&ExplorerAsset::new(symbol, 16., window));
     }
 }
 
 impl Asset for ExplorerAsset {
     type Source = Self;
-    type Output = Result<Arc<RenderImage>, Arc<str>>;
+    type Output = Option<Arc<RenderImage>>;
 
     fn load(source: Self, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         let renderer = cx.svg_renderer();
-        async move {
-            source
-                .rasterize(&renderer)
-                .map_err(|error| Arc::from(format!("{}: {error}", source.file)))
-        }
+        async move { source.rasterize(&renderer) }
     }
 }
 
 #[derive(IntoElement)]
 struct ExplorerGlyph {
-    file: &'static str,
+    symbol: Icon,
     size: f32,
 }
 
 impl RenderOnce for ExplorerGlyph {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let source = ExplorerAsset::new(self.file, self.size, window);
-        match window.use_asset::<ExplorerAsset>(&source, cx) {
-            Some(Ok(image)) => {
-                return img(image)
-                    .aspect_ratio(1.)
-                    .size(px(self.size))
-                    .flex_none()
-                    .into_any_element();
-            }
-            Some(Err(error)) => crate::windows_ui::resource_error(window, cx, &error),
-            None => {}
+        let source = ExplorerAsset::new(self.symbol, self.size, window);
+        if let Some(Some(image)) = window.use_asset::<ExplorerAsset>(&source, cx) {
+            return img(image)
+                .aspect_ratio(1.)
+                .size(px(self.size))
+                .flex_none()
+                .into_any_element();
         }
         // Reserve the final bounds while the asynchronous request completes.
         div().size(px(self.size)).flex_none().into_any_element()

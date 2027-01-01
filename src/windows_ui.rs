@@ -39,13 +39,10 @@ struct WindowChrome {
     idle_release: Option<gpui::Task<()>>,
     show_scrollbars: bool,
     effects_enabled: bool,
-    resource_error: bool,
 }
 
 impl Global for WindowChrome {}
 
-/// Several controls may observe the same failed load in one frame. Show one
-/// native error even when the window's own artwork cannot be rendered.
 /// Says what failed in a box over the window it happened in, as Explorer does.
 pub(crate) fn report_error(
     window: &Window,
@@ -62,35 +59,6 @@ pub(crate) fn report_error(
             crate::shell::confirm::report(owner, &title, &error)
         })
         .await;
-    })
-    .detach();
-}
-
-pub(crate) fn resource_error(window: &Window, cx: &mut App, error: &str) {
-    use windows::{
-        Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW},
-        core::w,
-    };
-    if std::mem::replace(&mut cx.global_mut::<WindowChrome>().resource_error, true) {
-        return;
-    }
-    crate::log::line(format_args!(
-        "Missing or invalid required Windows artwork: {error}"
-    ));
-    let owner = owner_hwnd(window);
-    cx.spawn(async move |cx| {
-        let _ = crate::app::work::on_worker("rsexplorer-resource-error", move || unsafe {
-            MessageBoxW(
-                owner.map(|handle| HWND(handle as _)),
-                &windows::core::HSTRING::from(crate::locale::tr(
-                    crate::locale::Text::MissingResource,
-                )),
-                w!("RSExplorer"),
-                MB_OK | MB_ICONERROR,
-            );
-        })
-        .await;
-        cx.update(|cx| cx.quit());
     })
     .detach();
 }
