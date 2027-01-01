@@ -19,7 +19,7 @@ use std::{
     process::Command,
     time::{Duration, SystemTime},
 };
-use winreg::HKCU;
+use winreg::{HKCU, HKLM};
 
 /// The public half of the key that the release workflow signs the setup with.
 const KEY: &str = "RWTKgHU8JKgXo6U+p0Q+OPqjkEXrGFeiRSGCsGhxaqGbjsgnfHDJ3Unf";
@@ -45,6 +45,7 @@ pub(crate) enum State {
 
 pub(crate) struct Updates {
     source: Source,
+    everyone: bool,
     automatic: bool,
     state: State,
     watch: Option<Task<()>>,
@@ -58,40 +59,38 @@ pub(crate) fn shared(cx: &App) -> Option<Entity<Updates>> {
     cx.try_global::<Shared>().map(|shared| shared.0.clone())
 }
 
-fn installed() -> bool {
+/// Whether the setup installed this copy for all users, or `None` for one that it didn't install.
+fn installed() -> Option<bool> {
     let file = |path: &Path| fs::canonicalize(path).ok();
-    let own = std::env::current_exe().ok();
-    let own = own.as_deref().and_then(Path::parent).and_then(file);
-    own.is_some()
-        && HKCU
-            .open_subkey(UNINSTALL)
-            .and_then(|key| key.get_value::<String, _>("InstallLocation"))
-            .is_ok_and(|folder| file(Path::new(&folder)) == own)
+    let own = file(std::env::current_exe().ok()?.parent()?)?;
+    [(HKCU, false), (HKLM, true)]
+        .into_iter()
+        .find_map(|(root, everyone)| {
+            let key = root.open_subkey(UNINSTALL).ok()?;
+            let folder: String = key.get_value("InstallLocation").ok()?;
+            (file(Path::new(&folder))? == own).then_some(everyone)
+        })
 }
 
-fn source() -> Option<Source> {
+fn source() -> Option<(Source, bool)> {
+    let source = |releases| Source { releases, key: KEY };
     // The comparison build can be given releases of its own.
     #[cfg(feature = "comparison")]
     if let Ok(releases) = std::env::var("RSEXPLORER_COMPARE_RELEASES") {
-        return Some(Source {
-            releases: releases.leak(),
-            key: KEY,
-        });
+        return Some((source(releases.leak()), false));
     }
-    installed().then_some(Source {
-        releases: RELEASES,
-        key: KEY,
-    })
+    Some((source(RELEASES), installed()?))
 }
 
 /// Called once, by the process that opens every window.
 pub(crate) fn start(automatic: bool, cx: &mut App) {
-    let Some(source) = source() else {
+    let Some((source, everyone)) = source() else {
         return;
     };
     let updates = cx.new(|cx| {
         let mut updates = Updates {
             source,
+            everyone,
             automatic,
             state: State::Idle,
             watch: None,
@@ -180,12 +179,7 @@ impl Ready {
             capture::allow_operation("Install an update").map_err(io::Error::other)?;
             let _checked = source.open(&self.release, &self.setup)?;
             Command::new(&self.setup)
-                .args([
-                    "/VERYSILENT",
-                    "/SUPPRESSMSGBOXES",
-                    "/NORESTART",
-                    "/CURRENTUSER",
-                ])
+                .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
                 .args(more)
                 .spawn()
         };
@@ -205,9 +199,10 @@ impl Updates {
     }
 
     /// Whether a setup is ready that runs once RSExplorer is idle. It waits for the user's click if that is how updates
-    /// are wanted, or if it will need an administrator for a newer search service.
+    /// are wanted, or if it will need an administrator: for all users, or for a newer search service.
     pub(crate) fn installs_itself(&self) -> bool {
         matches!(&self.state, State::Ready(ready) if self.automatic
+            && !self.everyone
             && !search_service::older_than(&ready.release.service))
     }
 
@@ -307,7 +302,12 @@ impl Updates {
     /// Runs the setup once. One that gives up is tried again after the next check.
     fn install(&mut self, more: &[&str]) {
         if let State::Ready(ready) = std::mem::replace(&mut self.state, State::Idle) {
-            ready.install(self.source, more);
+            let mode = if self.everyone {
+                "/ALLUSERS"
+            } else {
+                "/CURRENTUSER"
+            };
+            ready.install(self.source, &[&[mode], more].concat());
         }
     }
 }

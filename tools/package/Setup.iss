@@ -23,10 +23,12 @@ SetupIconFile=..\..\assets\rsexplorer.ico
 UninstallDisplayName={#Name}
 UninstallDisplayIcon={app}\{#Name}.exe
 
-; For the current user, in %LOCALAPPDATA%\Programs, without an administrator's rights.
+; For the current user without an administrator's rights, or for all users with them. An update doesn't ask again.
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+; The settings and the registration as the default file manager are each user's own in both cases.
+UsedUserAreasWarning=no
 DefaultDirName={autopf}\{#Name}
-DisableDirPage=yes
 DisableProgramGroupPage=yes
 ; Windows 11 on an x64 PC.
 MinVersion=10.0.22000
@@ -47,8 +49,6 @@ WizardStyle=modern dynamic windows11
 WizardSizePercent=100
 WizardSmallImageFile={#Icon}
 WizardSmallImageFileDynamicDark={#Icon}
-WizardImageFile={#Icon}
-WizardImageFileDynamicDark={#Icon}
 ShowLanguageDialog=no
 UsePreviousLanguage=no
 
@@ -76,58 +76,46 @@ Name: "{app}\licenses"; Flags: uninsalwaysuninstall
 Type: files; Name: "{app}\README.txt"; Check: UnpackedByHand
 Type: files; Name: "{app}\SHA256SUMS.txt"; Check: UnpackedByHand
 
+[Tasks]
+Name: "startmenuicon"; Description: "{cm:CreateStartMenuIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
 [Icons]
-Name: "{autoprograms}\{#Name}"; Filename: "{code:ProgramFile}"
+Name: "{autoprograms}\{#Name}"; Filename: "{code:ProgramFile}"; Tasks: startmenuicon
+Name: "{autodesktop}\{#Name}"; Filename: "{code:ProgramFile}"; Tasks: desktopicon
 
 [Registry]
 ; Making RSExplorer the default file manager leaves this key behind when it is undone.
 Root: HKCU; Subkey: "Software\{#Name}"; Flags: dontcreatekey uninsdeletekeyifempty
 
 [Run]
-Filename: "{code:ProgramFile}"; Description: "{cm:StartProgram}"; \
-  Flags: postinstall nowait skipifsilent; Check: not IsAdmin
+Filename: "{code:ProgramFile}"; Description: "{cm:LaunchProgram,{#Name}}"; \
+  Flags: postinstall nowait skipifsilent; Check: CanStart
 
 [Messages]
-en.FinishedHeadingLabel=RSExplorer is installed
-en.FinishedLabel=You will find RSExplorer in the Start menu. To uninstall it, open Settings > Apps > Installed apps.
+en.FinishedLabel=Setup has finished installing [name] on your computer.
+zh_CN.FinishedLabel=安装程序已在您的计算机中安装了 [name]。
+zh_TW.FinishedLabel=安裝程式已經將 [name] 安裝在您的電腦上。
+ja.FinishedLabel=ご使用のコンピューターに [name] がセットアップされました。
+ko.FinishedLabel=컴퓨터에 [name] 설치를 완료했습니다.
 en.ConfirmUninstall=Do you want to uninstall %1?
-zh_CN.FinishedHeadingLabel=RSExplorer 已安装
-zh_CN.FinishedLabel=可以从“开始”菜单打开 RSExplorer。如需卸载，请打开“设置”>“应用”>“安装的应用”。
 zh_CN.ConfirmUninstall=是否卸载 %1？
-zh_TW.FinishedHeadingLabel=RSExplorer 已安裝
-zh_TW.FinishedLabel=您可以從 [開始] 功能表開啟 RSExplorer。若要解除安裝，請開啟 [設定] > [應用程式] > [已安裝的應用程式]。
 zh_TW.ConfirmUninstall=要解除安裝 %1 嗎？
-ja.FinishedHeadingLabel=RSExplorer をインストールしました
-ja.FinishedLabel=RSExplorer はスタート メニューから開けます。アンインストールするには、[設定] > [アプリ] > [インストールされているアプリ] を開いてください。
 ja.ConfirmUninstall=%1 をアンインストールしますか？
-ko.FinishedHeadingLabel=RSExplorer를 설치했습니다
-ko.FinishedLabel=시작 메뉴에서 RSExplorer를 열 수 있습니다. 제거하려면 [설정] > [앱] > [설치된 앱]을 여세요.
 ko.ConfirmUninstall=%1을(를) 제거하시겠습니까?
 
 [CustomMessages]
-en.New=RSExplorer is installed for your Windows account only. No administrator approval is needed.%n%nFast search is optional. You can turn it on in RSExplorer Settings.
-zh_CN.New=仅为你的 Windows 帐户安装 RSExplorer，无需管理员权限。%n%n快速搜索是可选功能，可以在“RSExplorer 设置”中开启。
-zh_TW.New=只為您的 Windows 帳戶安裝 RSExplorer，不需要系統管理員權限。%n%n快速搜尋是選用功能，您可以在 [RSExplorer 設定] 中開啟。
-ja.New=RSExplorer はお使いの Windows アカウントにのみインストールされます。管理者の承認は不要です。%n%n高速検索は RSExplorer の設定で必要に応じて有効にできます。
-ko.New=RSExplorer는 현재 Windows 계정에만 설치됩니다. 관리자 승인이 필요하지 않습니다.%n%n빠른 검색은 선택 사항이며 RSExplorer 설정에서 켤 수 있습니다.
-
-en.Again=Setup will close RSExplorer if it’s running and install version %1. Your settings will stay the same.%n%nIf you use Fast search, Windows may ask you to approve an update to the search service.
-zh_CN.Again=安装程序将关闭正在运行的 RSExplorer 并安装 %1 版，保留你的设置。%n%n如果已开启快速搜索，Windows 可能会请求批准更新搜索服务。
-zh_TW.Again=安裝程式會關閉執行中的 RSExplorer 並安裝 %1 版。您的設定將會保留。%n%n如果您已開啟快速搜尋，Windows 可能會要求您核准更新搜尋服務。
-ja.Again=実行中の RSExplorer を閉じてバージョン %1 をインストールします。現在の設定は保持されます。%n%n高速検索を有効にしている場合、検索サービスの更新に Windows の承認が必要になることがあります。
-ko.Again=실행 중인 RSExplorer를 닫고 버전 %1을(를) 설치합니다. 현재 설정은 유지됩니다.%n%n빠른 검색을 사용 중이면 Windows에서 검색 서비스 업데이트 승인을 요청할 수 있습니다.
+en.CreateStartMenuIcon=Create a &Start menu shortcut
+zh_CN.CreateStartMenuIcon=创建“开始”菜单快捷方式(&S)
+zh_TW.CreateStartMenuIcon=建立 [開始] 功能表捷徑 (&S)
+ja.CreateStartMenuIcon=スタート メニューにアイコンを作成する(&S)
+ko.CreateStartMenuIcon=시작 메뉴에 바로 가기 만들기(&S)
 
 en.UpdatingService=Checking for a Fast search update...
 zh_CN.UpdatingService=正在检查快速搜索更新...
 zh_TW.UpdatingService=正在檢查快速搜尋更新...
 ja.UpdatingService=高速検索の更新を確認しています...
 ko.UpdatingService=빠른 검색 업데이트를 확인하는 중...
-
-en.StartProgram=Start RSExplorer
-zh_CN.StartProgram=启动 RSExplorer
-zh_TW.StartProgram=啟動 RSExplorer
-ja.StartProgram=RSExplorer を起動する
-ko.StartProgram=RSExplorer 시작
 
 en.Newer=RSExplorer %1 is installed already. This is version %2, and Setup doesn't replace a newer version with an older one.%n%nTo go back to the older one, uninstall RSExplorer first.
 zh_CN.Newer=已安装 RSExplorer %1，而这个安装程序的版本是 %2。安装程序不会用旧版本替换新版本。%n%n如果要换回旧版本，请先卸载 RSExplorer。
@@ -281,7 +269,6 @@ end;
 procedure InitializeWizard;
 var
   Installed, New: Int64;
-  Icon, Indent, Width, Down: Integer;
 begin
   if GetPackedVersion(AddBackslash(WizardDirValue) + 'RSExplorer.exe', Installed) and
     StrToVersion('{#Version}', New) and (ComparePackedVersion(Installed, New) > 0) then
@@ -291,37 +278,6 @@ begin
       MsgBox(FmtMessage(CustomMessage('Newer'), [Version(Installed), '{#Version}']), mbInformation, MB_OK);
     // Exit code 1.
     Abort;
-  end;
-
-  // The icon at the size of a large one, with room around it. The last page has it beside its title, in place of a
-  // picture as high as the window.
-  Icon := ScaleX(40);
-  WizardForm.WizardSmallBitmapImage.SetBounds(WizardForm.MainPanel.Width - Icon - ScaleX(16),
-    (WizardForm.MainPanel.Height - Icon) div 2, Icon, Icon);
-  Icon := ScaleX(48);
-  WizardForm.WizardBitmapImage2.Align := alNone;
-  WizardForm.WizardBitmapImage2.Anchors := [akLeft, akTop];
-  WizardForm.WizardBitmapImage2.SetBounds(ScaleX(24), ScaleY(24), Icon, Icon);
-  Indent := Icon + ScaleX(48);
-  Width := WizardForm.FinishedPage.Width - Indent - ScaleX(24);
-  // One line in every language, beside the middle of the icon. Inno Setup puts the check box below the text later.
-  WizardForm.FinishedHeadingLabel.SetBounds(Indent, ScaleY(36), Width, ScaleY(24));
-  Down := ScaleY(84) - WizardForm.FinishedLabel.Top;
-  WizardForm.FinishedLabel.SetBounds(Indent, ScaleY(84), Width, WizardForm.FinishedLabel.Height);
-  WizardForm.RunList.SetBounds(Indent, WizardForm.RunList.Top + Down, Width, WizardForm.RunList.Height - Down);
-end;
-
-procedure CurPageChanged(CurPageID: Integer);
-var
-  About: String;
-begin
-  if CurPageID = wpReady then begin
-    if FileExists(ExpandConstant('{app}\RSExplorer.exe')) then
-      About := FmtMessage(CustomMessage('Again'), ['{#Version}'])
-    else
-      About := CustomMessage('New');
-    WizardForm.ReadyLabel.Caption := About + #13#10#13#10 + SetupMessage(msgReadyLabel2b);
-    WizardForm.ReadyLabel.Height := WizardForm.ReadyLabel.Parent.ClientHeight - WizardForm.ReadyLabel.Top;
   end;
 end;
 
@@ -345,11 +301,18 @@ begin
     Result := ' ' + IntToStr(Window);
 end;
 
+// With an administrator's rights RSExplorer could not answer Win+E. A setup for all users has them only for itself, one
+// that was started with them has nobody else to start it as.
+function CanStart: Boolean;
+begin
+  Result := not IsAdmin or IsAdminInstallMode;
+end;
+
 procedure StartAgain(Parameters: String);
 var
   Error: Integer;
 begin
-  if not Exec(ProgramFile(''), Parameters, '', SW_SHOWNORMAL, ewNoWait, Error) then
+  if not ExecAsOriginalUser(ProgramFile(''), Parameters, '', SW_SHOWNORMAL, ewNoWait, Error) then
     Log('Not started again: ' + SysErrorMessage(Error));
 end;
 
@@ -365,8 +328,7 @@ begin
       Step(ProgramFile(''), '--update-service' + Owner(WizardForm.Handle, WizardForm.Visible));
     end;
 
-    // With an administrator's rights it would get them too, and could not answer Win+E.
-    if (Found <> 0) and not IsAdmin then begin
+    if (Found <> 0) and CanStart then begin
       if IsDefaultFileManager(Registered) then
         StartAgain('--default-file-manager');
       // Otherwise the last page asks.

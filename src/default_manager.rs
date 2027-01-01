@@ -6,6 +6,7 @@ use windows::Win32::Foundation::{
     ERROR_ALREADY_EXISTS, ERROR_FILENAME_EXCED_RANGE, ERROR_INVALID_DATA,
 };
 mod binding;
+mod signed_out;
 pub(crate) use binding::active;
 use std::{
     ffi::{OsStr, OsString},
@@ -26,7 +27,7 @@ use windows::{
     core::HSTRING,
 };
 use winreg::{
-    HKCU, RegKey,
+    HKCU, HKU, RegKey,
     enums::{KEY_READ, KEY_SET_VALUE},
     transaction::Transaction,
     types::ToRegValue,
@@ -211,6 +212,15 @@ fn register(root: &RegKey, exe: &Path) -> io::Result<()> {
 /// Restore only routes RSExplorer still owns. A subsequent choice made by another file
 /// manager takes precedence, including when just its DelegateExecute has changed.
 fn restore(root: &RegKey) -> io::Result<usize> {
+    restore_in(root, None)
+}
+
+/// `classes` is what `Software\Classes` leads to, where `root` doesn't have it.
+fn restore_in(root: &RegKey, classes: Option<&RegKey>) -> io::Result<usize> {
+    let at = |path: &'static str| match (classes, path.strip_prefix(r"Software\Classes\")) {
+        (Some(classes), Some(rest)) => (classes, rest),
+        _ => (root, path),
+    };
     let tx = Transaction::new()?;
     let backup = root.open_subkey_transacted(BACKUP, &tx)?;
     let exe: OsString = backup.get_value("Application")?;
@@ -231,8 +241,9 @@ fn restore(root: &RegKey) -> io::Result<usize> {
                 "Incomplete registration backup",
             )));
         }
-        let Some(key) = optional(root.open_subkey_transacted_with_flags(
-            path,
+        let (hive, place) = at(path);
+        let Some(key) = optional(hive.open_subkey_transacted_with_flags(
+            place,
             &tx,
             winreg::enums::KEY_READ | winreg::enums::KEY_SET_VALUE,
         ))?
@@ -261,11 +272,12 @@ fn restore(root: &RegKey) -> io::Result<usize> {
             if prefix == r"Software\Classes" || prefix == "Software" {
                 break;
             }
-            let info = root.open_subkey_transacted(prefix, &tx)?.query_info()?;
+            let (hive, place) = at(prefix);
+            let info = hive.open_subkey_transacted(place, &tx)?.query_info()?;
             if info.sub_keys != 0 || info.values != 0 {
                 break;
             }
-            root.delete_subkey_transacted(prefix, &tx)?;
+            hive.delete_subkey_transacted(place, &tx)?;
             let Some((parent, _)) = prefix.rsplit_once('\\') else {
                 break;
             };
@@ -314,20 +326,36 @@ fn let_go(root: &RegKey, program: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// The settings of everybody signed in to this PC that this process may change. Without an administrator's rights
+/// those are the user's own.
+fn accounts() -> impl Iterator<Item = RegKey> {
+    HKU.enum_keys()
+        .flatten()
+        .filter(|account| !account.ends_with("_Classes"))
+        .filter_map(|account| {
+            HKU.open_subkey_with_flags(account, KEY_READ | KEY_SET_VALUE)
+                .ok()
+        })
+}
+
 pub(crate) fn release(program: &Path) -> io::Result<()> {
-    let_go(HKCU, program)
+    accounts().try_for_each(|account| let_go(&account, program))
 }
 
 /// Restores the previous file manager without a question, for the uninstaller, which has asked. The registration of
 /// another copy of RSExplorer is left alone.
 pub(crate) fn withdraw() -> io::Result<()> {
-    if registration_of(HKCU, &std::env::current_exe()?)?.is_none() {
-        return Ok(());
+    let program = std::env::current_exe()?;
+    for account in accounts() {
+        if registration_of(&account, &program)?.is_none() {
+            continue;
+        }
+        crate::shell::capture::allow_operation("Change default file manager")
+            .map_err(io::Error::other)?;
+        restore(&account)?;
+        unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     }
-    crate::shell::capture::allow_operation("Change default file manager")
-        .map_err(io::Error::other)?;
-    restore(HKCU)?;
-    unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
+    signed_out::restore_all(&program);
     Ok(())
 }
 
@@ -712,5 +740,11 @@ mod tests {
         assert!(enabled(&root, exe).is_none());
         assert_eq!(restore(&root).unwrap(), 1);
         assert_eq!(run.get_value::<String, _>(NAME).unwrap(), "other");
+    }
+
+    #[test]
+    fn the_user_is_among_the_accounts() {
+        let (scratch, _) = Scratch::new();
+        assert!(accounts().any(|account| account.open_subkey(&scratch.0).is_ok()));
     }
 }

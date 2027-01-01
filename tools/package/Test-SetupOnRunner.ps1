@@ -336,16 +336,15 @@ Part 'The pages' {
             $name = $dark ? "$language-dark" : $language
             Get-Browser | ForEach-Object { [Screen]::Close($_.Handle) }
             [void][Person]::Start("`"$setup`" /LANG=$language")
-            $install = Get-Text $language 'ButtonInstall'
-            $wizard = Wait-Dialog 'RSExplorer-setup*' $install
-            Start-Sleep 1
-            [Screen]::Picture($wizard.Handle, "$Pictures/setup-$name-1.png")
-            Invoke-Button $wizard.Handle $install
-            $finish = Get-Text $language 'ButtonFinish'
-            $wizard = Wait-Dialog 'RSExplorer-setup*' $finish
-            Start-Sleep 1
-            [Screen]::Picture($wizard.Handle, "$Pictures/setup-$name-2.png")
-            Invoke-Button $wizard.Handle $finish
+            $page = 0
+            foreach ($button in 'ButtonNext', 'ButtonInstall', 'ButtonFinish') {
+                $words = Get-Text $language $button
+                $wizard = Wait-Dialog 'RSExplorer-setup*' $words
+                Start-Sleep 1
+                $page++
+                [Screen]::Picture($wizard.Handle, "$Pictures/setup-$name-$page.png")
+                Invoke-Button $wizard.Handle $words
+            }
             $window = Wait-For 'RSExplorer, started from the last page' { Get-Browser | Where-Object { !(Get-Process -Id $_.Process).HasExited } | Select-Object -First 1 }
             Check "$name goes through and starts RSExplorer" ($window)
             [void](Wait-For 'the end of setup' { !(Get-Process RSExplorer-setup* -ErrorAction Ignore) })
@@ -434,6 +433,21 @@ Part 'Uninstalling everything, silently' {
     Get-Log
     Check 'there is no service' (!(Get-Service RSExplorerIndex -ErrorAction Ignore))
     Check 'nothing is left behind' (!(Compare-Object $before @(Get-State))) (Compare-Object $before @(Get-State) | Out-String)
+}
+
+Part 'For all users' {
+    $everyone = Join-Path $env:ProgramFiles 'RSExplorer'
+    Check 'the exit code is 0' (($code = Invoke-Setup $setup -Administrator -More '/ALLUSERS') -eq 0) $code
+    Get-Log
+    Check 'it is in Program Files' ((Get-Hash "$everyone\RSExplorer.exe") -eq (Get-Hash "$current/RSExplorer.exe"))
+    Check 'and not in the folder of the user' (!(Test-Path $app))
+    Check 'the installed apps of all users have it' (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\RSExplorer_is1')
+    Check 'and so has their Start menu' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\RSExplorer.lnk")
+    Check 'the same setup again keeps to it' (($code = Invoke-Setup $setup -Administrator -More '/ALLUSERS') -eq 0 -and !(Test-Path $app)) $code
+    $process = Start-Process -FilePath "$everyone\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DELETESETTINGS' -PassThru
+    Check 'it is uninstalled' ($process.WaitForExit(120000) -and $process.ExitCode -eq 0)
+    [void](Wait-For 'the end of the uninstaller' { !(Get-Process _unins*, unins000 -ErrorAction Ignore) })
+    Check 'nothing is left behind' (!(Test-Path $everyone) -and !(Compare-Object $before @(Get-State))) (Compare-Object $before @(Get-State) | Out-String)
 }
 
 Copy-Item "$work/*.log" $Pictures
