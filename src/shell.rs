@@ -324,11 +324,21 @@ pub(crate) struct Apartment {
     _thread: std::marker::PhantomData<std::rc::Rc<()>>,
 }
 
+/// COM ends with the last apartment of the process. Whatever another thread begins just then fails, and Windows' own
+/// code for synced folders ends the process over it. So COM is kept from the first apartment on.
+fn keep_com() {
+    static KEPT: std::sync::Once = std::sync::Once::new();
+    KEPT.call_once(|| {
+        let _ = unsafe { windows::Win32::System::Com::CoIncrementMTAUsage() };
+    });
+}
+
 impl Apartment {
     pub(crate) fn initialize() -> Result<Self, String> {
         use windows::Win32::System::Com::{
             COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx,
         };
+        keep_com();
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }
             .ok()
             .map_err(|err| shell_error("Could not initialize the Windows Shell apartment", err))?;
@@ -339,6 +349,7 @@ impl Apartment {
     }
 
     pub(crate) fn ole() -> Result<Self, String> {
+        keep_com();
         unsafe { OleInitialize(None) }
             .map_err(|err| shell_error("Could not initialize OLE", err))?;
         Ok(Self {
