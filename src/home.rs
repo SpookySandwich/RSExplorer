@@ -991,7 +991,7 @@ fn shell_image(state: Option<IconState>, size: f32) -> AnyElement {
 fn symbol(glyph: &'static str) -> Div {
     div()
         .flex_none()
-        .font_family("Segoe Fluent Icons")
+        .font_family(crate::shell::artwork::symbol_font())
         .text_size(px(16.))
         .line_height(px(16.))
         .child(glyph)

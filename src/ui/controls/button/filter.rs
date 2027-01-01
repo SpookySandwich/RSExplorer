@@ -50,7 +50,7 @@ impl Filter {
                 div()
                     .flex_none()
                     .size(px(16.))
-                    .font_family("Segoe Fluent Icons")
+                    .font_family(crate::shell::artwork::symbol_font())
                     .text_size(px(16.))
                     .line_height(px(16.))
                     // The overflow label sits half a point below the glyph.

@@ -89,7 +89,7 @@ impl TabLabel {
 
 fn scroll_glyph(glyph: &'static str, size: f32, color: u32) -> Div {
     div()
-        .font_family("Segoe Fluent Icons")
+        .font_family(crate::shell::artwork::symbol_font())
         .text_size(px(size))
         .line_height(px(size))
         .text_color(rgb(color))

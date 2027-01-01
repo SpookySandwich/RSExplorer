@@ -7,6 +7,20 @@ use std::{
 
 const IMAGES: &str = r"SystemApps\MicrosoftWindows.Client.FileExp_cw5n1h2txyewy\FileExplorerExtensions\Assets\images";
 
+/// The font of Windows' symbols. Windows 10 has an older one, with the same characters.
+pub(crate) fn symbol_font() -> &'static str {
+    static FONT: OnceLock<&str> = OnceLock::new();
+    FONT.get_or_init(|| {
+        let fluent =
+            super::windows_directory().map(|windows| windows.join(r"Fonts\SegoeIcons.ttf"));
+        if fluent.is_ok_and(|file| file.is_file()) {
+            "Segoe Fluent Icons"
+        } else {
+            "Segoe MDL2 Assets"
+        }
+    })
+}
+
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub(crate) enum Palette {
     Dark,

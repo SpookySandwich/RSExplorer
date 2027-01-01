@@ -666,7 +666,7 @@ impl GalleryPage {
                 .h(px(20.))
                 .flex_none()
                 .rounded(px(4.))
-                .font_family("Segoe Fluent Icons")
+                .font_family(crate::shell::artwork::symbol_font())
                 .text_size(px(10.))
                 .child(icon)
                 .hover(move |style| style.bg(rgb(theme.hover)))

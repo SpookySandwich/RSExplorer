@@ -202,7 +202,7 @@ pub(crate) fn icon(symbol: Icon, size: f32, color: Rgba) -> AnyElement {
             .items_center()
             .justify_center()
             .size(px(size))
-            .font_family("Segoe Fluent Icons")
+            .font_family(crate::shell::artwork::symbol_font())
             .text_size(px(size))
             .line_height(px(size))
             .text_color(color)
