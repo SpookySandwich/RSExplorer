@@ -236,7 +236,7 @@ impl Filters {
                     .create_subkey(format!(r"{EXPLORER_SEARCH}\{key}"))
                     .and_then(|(key, _)| key.set_value(name, &value));
                 if let Err(error) = saved {
-                    eprintln!("rsexplorer: could not remember a search option: {error}");
+                    crate::log::line(format_args!("could not remember a search option: {error}"));
                 }
             }
         }

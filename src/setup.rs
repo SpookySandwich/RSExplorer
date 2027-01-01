@@ -65,14 +65,14 @@ impl Step {
                     Ok(true) => 0,
                     Ok(false) => SERVICE_LEFT,
                     Err(error) => {
-                        eprintln!("rsexplorer: the search index was not removed: {error}");
+                        crate::log::line(format_args!("the search index was not removed: {error}"));
                         SERVICE_LEFT
                     }
                 })
             }
         };
         ended.unwrap_or_else(|error| {
-            eprintln!("rsexplorer: {error}");
+            crate::log::line(error);
             FAILED
         })
     }
@@ -109,7 +109,7 @@ fn close(folder: &Path, patience: Duration, idle: bool) -> io::Result<i32> {
         // Again each time: a process that was just starting may not have been listening before. With a damaged
         // registration none of them waits.
         if let Err(error) = default_manager::release(&program) {
-            eprintln!("rsexplorer: {error}");
+            crate::log::line(error);
         }
         if started.elapsed() >= patience {
             return Ok(found | BUSY);

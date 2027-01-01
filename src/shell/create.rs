@@ -56,10 +56,7 @@ pub(crate) fn exclusive(
             Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(err) if err.kind() == io::ErrorKind::PermissionDenied && path.is_dir() => continue,
             Err(err) => {
-                return Err(crate::shell::failed(
-                    &format!("Could not create: {name}"),
-                    err,
-                ));
+                return Err(crate::shell::failed("Could not create the item", err));
             }
         };
         if let Err(err) = write(&mut file).and_then(|_| file.flush()) {
@@ -75,12 +72,9 @@ pub(crate) fn exclusive(
                 )
             };
             return Err(if cleanup.is_ok() {
-                crate::shell::failed(&format!("Could not write: {name}"), err)
+                crate::shell::failed("Could not write the item", err)
             } else {
-                crate::shell::failed(
-                    &format!("Could not finish writing. A partial file may remain: {name}"),
-                    err,
-                )
+                crate::shell::failed("Could not finish writing. A partial file may remain", err)
             });
         }
         return Ok(path);

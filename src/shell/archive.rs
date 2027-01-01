@@ -183,7 +183,7 @@ pub(crate) fn needless_row(folder: &Path) -> Option<String> {
 
 /// Something to act on, and the compressed folder it is inside of. Search results can have
 /// files on the disk among them, which have none.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) struct Item {
     pub(crate) archive: Option<PathBuf>,
     pub(crate) path: PathBuf,

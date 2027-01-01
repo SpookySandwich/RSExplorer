@@ -1,4 +1,5 @@
 use crate::locale::{Text, tr};
+use crate::log;
 use windows::Win32::Foundation::{
     ERROR_BAD_DEVICE, ERROR_BAD_PATHNAME, ERROR_FILE_NOT_FOUND, ERROR_INVALID_DATA,
     ERROR_NOT_SUPPORTED, WIN32_ERROR,
@@ -107,6 +108,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{Error, PCWSTR, w};
 
+#[derive(Debug)]
 pub enum Request {
     Open(Vec<PathBuf>),
     Archive {
@@ -137,6 +139,10 @@ pub enum Request {
 
 /// Runs on a background thread. An empty error message indicates cancellation.
 pub(crate) fn execute(request: Request, owner_hwnd: Option<isize>) -> Result<Vec<PathBuf>, String> {
+    log::timed(&log::name(&request), || run(request, owner_hwnd))
+}
+
+fn run(request: Request, owner_hwnd: Option<isize>) -> Result<Vec<PathBuf>, String> {
     let owner = owner_hwnd
         .map(|handle| HWND(handle as *mut _))
         .filter(|handle| unsafe { IsWindow(Some(*handle)).as_bool() });
@@ -299,7 +305,7 @@ fn rename_item(path: &Path, name: &str, owner: Option<HWND>) -> Result<Option<Pa
     }
     // The folder has already said what is wrong, over the window it was given.
     .map_err(|err| {
-        eprintln!("rsexplorer: Could not rename the item: {err}");
+        crate::log::line(format_args!("Could not rename the item: {err}"));
         String::new()
     })?;
     let renamed = items::Pidl(renamed);
@@ -630,14 +636,14 @@ pub(crate) fn io_message(error: &std::io::Error) -> String {
 /// A problem RSExplorer found by itself, in the words Windows has for it. `detail` is for
 /// whoever reads the output, not for the window.
 pub(crate) fn windows_error(code: WIN32_ERROR, detail: &str) -> String {
-    eprintln!("rsexplorer: {detail}");
+    crate::log::line(detail);
     message(&code.to_hresult().into())
 }
 
 /// What a failed step tells the user: the error alone. `context` says which step it was in
 /// the output.
 pub(crate) fn failed(context: &str, error: impl std::fmt::Display) -> String {
-    eprintln!("rsexplorer: {context}: {error}");
+    crate::log::line(format_args!("{context}: {error}"));
     error.to_string()
 }
 

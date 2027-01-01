@@ -1,4 +1,5 @@
 use crate::locale::{Text, tr};
+use crate::log;
 mod classic;
 mod files;
 mod header;
@@ -607,7 +608,7 @@ struct Popup {
 }
 
 /// The lists Explorer opens beside a row with a chevron.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Submenu {
     Share,
     Ai,
@@ -645,7 +646,7 @@ pub(crate) enum Place {
 }
 
 /// What a row does when it is chosen.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 enum RowAction {
     Availability(native_actions::Availability),
     Extension(extensions::Choice),
@@ -672,6 +673,13 @@ enum RowAction {
 }
 
 impl RowAction {
+    fn name(&self) -> String {
+        match self {
+            Self::Command(command) => log::name(command),
+            action => log::name(action),
+        }
+    }
+
     /// Native access letters are independent of the caption and of the
     /// shortcuts printed at the right edge of a menu.
     fn access_key(&self, place: Option<&Place>) -> Option<char> {
@@ -772,7 +780,7 @@ impl RowAction {
 }
 
 /// What a row of the navigation pane's menu does to the place it belongs to.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum PlaceAction {
     Toggle(TreeOption),
     Open,
@@ -2087,9 +2095,19 @@ fn choose(
         .as_ref()
         .filter(|popup| popup.id == id)
     else {
+        if let Ok(action) = &result {
+            log::line(format_args!("{}: its menu was closed", action.name()));
+        }
         return;
     };
-    let matches = popup.matches_view(app, cx) && popup.focus.is_focused(window);
+    let (current, focused) = (popup.matches_view(app, cx), popup.focus.is_focused(window));
+    let matches = current && focused;
+    if !matches && let Ok(action) = &result {
+        log::line(format_args!(
+            "{}: its menu no longer applied, view current {current}, focused {focused}",
+            action.name()
+        ));
+    }
     let is_header = popup.header.is_some();
     let editable = popup.editable.clone();
     let place = popup.place.clone();

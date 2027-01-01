@@ -117,7 +117,7 @@ pub(crate) fn request(
             });
             drop(slot);
             if let Err(Err(error)) = send.send(result) {
-                eprintln!("rsexplorer: {error}");
+                crate::log::line(error);
             }
         })
         .map_err(|error| error.to_string())?;

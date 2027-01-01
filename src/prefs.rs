@@ -492,7 +492,7 @@ fn persist(directory: &Path, updates: Updates) {
 }
 
 fn report_write_error(error: &io::Error) {
-    eprintln!("RSExplorer could not save preferences: {error}");
+    crate::log::line(format_args!("could not save preferences: {error}"));
 }
 
 fn write_updates(directory: &Path, updates: Updates) -> io::Result<()> {

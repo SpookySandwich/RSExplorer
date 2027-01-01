@@ -56,6 +56,7 @@ mod launch;
 mod list_text;
 mod listing;
 mod locale;
+mod log;
 mod marquee;
 #[path = "ui/controls/menu.rs"]
 mod menu;
@@ -148,6 +149,7 @@ fn main() -> std::io::Result<()> {
     if let Some(pipes) = launch::preview_host(std::env::args_os().skip(1)) {
         return shell::preview::worker::run(pipes);
     }
+    log::start();
     shell::capture::ready()?;
     locale::init();
     use launch::{

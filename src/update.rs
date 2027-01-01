@@ -184,7 +184,7 @@ impl Ready {
                 .spawn()
         };
         if let Err(error) = run() {
-            eprintln!("rsexplorer: the update was not installed: {error}");
+            crate::log::line(format_args!("the update was not installed: {error}"));
         }
     }
 }
@@ -236,7 +236,7 @@ impl Updates {
         let (done, over) = oneshot::channel();
         cx.spawn(async move |this, cx| {
             if let Err(error) = Self::update(&this, cx).await {
-                eprintln!("rsexplorer: no update: {error}");
+                crate::log::line(format_args!("no update: {error}"));
                 // What nobody asked for is tried again tomorrow.
                 let state = if asked {
                     State::Failed(crate::shell::io_message(&error))

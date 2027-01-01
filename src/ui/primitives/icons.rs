@@ -16,7 +16,7 @@ enum Source {
 macro_rules! windows_icons {
     (symbols { $($symbol:ident => $code:literal,)* }
      images  { $($image:ident => $file:literal,)* }) => {
-        #[derive(Clone, Copy)]
+        #[derive(Clone, Copy, Debug)]
         pub(crate) enum Icon {
             $($symbol,)*
             $($image,)*

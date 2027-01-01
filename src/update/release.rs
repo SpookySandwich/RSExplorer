@@ -119,7 +119,7 @@ impl Source {
             file.rewind()?;
             Ok(file)
         } else {
-            eprintln!("rsexplorer: {} is not what was signed", path.display());
+            crate::log::line("the downloaded setup is not what was signed");
             Err(windows::core::Error::from(TRUST_E_BAD_DIGEST).into())
         }
     }

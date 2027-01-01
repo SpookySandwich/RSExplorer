@@ -57,9 +57,7 @@ impl Drop for Hive {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        eprintln!(
-            "rsexplorer: the settings of somebody signed out stay open until Windows restarts"
-        );
+        crate::log::line("the settings of somebody signed out stay open until Windows restarts");
     }
 }
 
@@ -125,9 +123,9 @@ fn restore_each(profiles: &RegKey, program: &Path) {
             && let Err(error) = restore(Path::new(&folder), program)
             && error.kind() != io::ErrorKind::NotFound
         {
-            eprintln!(
-                "rsexplorer: the file manager of somebody signed out was not restored: {error}"
-            );
+            crate::log::line(format_args!(
+                "the file manager of somebody signed out was not restored: {error}"
+            ));
         }
     }
 }

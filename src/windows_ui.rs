@@ -74,7 +74,9 @@ pub(crate) fn resource_error(window: &Window, cx: &mut App, error: &str) {
     if std::mem::replace(&mut cx.global_mut::<WindowChrome>().resource_error, true) {
         return;
     }
-    eprintln!("Missing or invalid required Windows artwork: {error}");
+    crate::log::line(format_args!(
+        "Missing or invalid required Windows artwork: {error}"
+    ));
     let owner = owner_hwnd(window);
     cx.spawn(async move |cx| {
         let _ = crate::app::work::on_worker("rsexplorer-resource-error", move || unsafe {

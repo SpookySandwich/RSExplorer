@@ -302,9 +302,9 @@ pub(crate) fn tie_breakers(property: &str) -> Vec<(String, bool)> {
                 kept().insert(property.to_owned(), rules.clone());
                 return rules;
             }
-            Err(error) => {
-                eprintln!("rsexplorer: Could not read the tie breakers of {property}: {error}")
-            }
+            Err(error) => crate::log::line(format_args!(
+                "Could not read the tie breakers of {property}: {error}"
+            )),
         }
     }
     Vec::new()

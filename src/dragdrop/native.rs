@@ -61,7 +61,7 @@ pub(crate) fn install(window: &Window, cx: &App) {
             .ok()
             .flatten()
     }) {
-        eprintln!("RSExplorer could not register this window for Shell drops. {error}");
+        crate::log::line(format_args!("could not take drops: {error}"));
     }
 }
 

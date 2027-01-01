@@ -1,4 +1,5 @@
 use crate::locale::{Text, tr};
+use crate::log;
 use crate::shell::rights::Rights;
 mod arrivals;
 mod catalog;
@@ -74,7 +75,7 @@ pub(crate) fn prepare_place(place: &Path, show_hidden: bool, size: Option<PaneSi
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) enum Command {
     Back,
     Forward,
@@ -1328,12 +1329,14 @@ impl RSExplorer {
             return;
         }
         if self.operations.holds(&command) {
+            log::line(format_args!("{}: waits for what runs", log::name(&command)));
             let chosen = self.active_paths(cx);
             self.operations
                 .wait(work::Waiting::new(command, self.cwd.clone(), chosen));
             return;
         }
         if !self.supports_file_command(&command) {
+            log::line(format_args!("{}: not for these items", log::name(&command)));
             return;
         }
         // With nothing selected they are those of the place.

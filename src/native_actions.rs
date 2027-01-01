@@ -1,4 +1,5 @@
 use crate::locale::{Text, tr};
+use crate::log;
 use crate::shell::{
     items::offers::{Chosen, Offers, read_files},
     windows_error,
@@ -53,7 +54,7 @@ impl PictureAction {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum PlaceVerb {
     PinStart,
     UnpinStart,
@@ -114,7 +115,7 @@ impl PlaceVerb {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Availability {
     Keep,
     Free,
@@ -134,6 +135,7 @@ impl Availability {
     }
 }
 
+#[derive(Debug)]
 pub(crate) enum Request {
     RemovePcIcon,
     Availability(Vec<PathBuf>, Availability),
@@ -206,6 +208,10 @@ pub(crate) fn open_link(url: &str, cx: &mut gpui::App) {
 /// Runs on the background shell worker. An empty error string indicates cancellation.
 /// Success for Properties means the Shell accepted the request to display the sheet.
 pub(crate) fn execute(request: Request, owner_hwnd: Option<isize>) -> Result<(), String> {
+    log::timed(&log::name(&request), || perform(request, owner_hwnd))
+}
+
+fn perform(request: Request, owner_hwnd: Option<isize>) -> Result<(), String> {
     // These setup actions guard the actual change themselves, so the comparison driver
     // can cancel the confirmation dialog or use an isolated test index.
     if !request.asks() && !matches!(request, Request::FastSearch(_)) {
