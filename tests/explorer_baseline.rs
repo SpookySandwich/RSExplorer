@@ -114,6 +114,12 @@ fn capture_display(
     capture_configured(label, steps, folder, work_area, |dir, _| prepare(dir))
 }
 
+fn comparison_binary() -> PathBuf {
+    env::var_os("RSEXPLORER_COMPARE_BINARY")
+        .unwrap_or_else(|| env!("CARGO_BIN_EXE_rsexplorer").into())
+        .into()
+}
+
 fn capture_configured(
     label: &str,
     steps: &str,
@@ -142,8 +148,6 @@ fn capture_configured(
         "use a new capture name for {}",
         dir.display()
     );
-    let exe = env::var_os("RSEXPLORER_COMPARE_BINARY")
-        .unwrap_or_else(|| env!("CARGO_BIN_EXE_rsexplorer").into());
     let mut request = Command::new("pwsh");
     request
         .creation_flags(windows::Win32::System::Threading::CREATE_NO_WINDOW.0)
@@ -161,7 +165,7 @@ fn capture_configured(
             &name,
         ])
         .arg("-Binary")
-        .arg(exe)
+        .arg(comparison_binary())
         .arg("-Folder")
         .arg(folder)
         .arg("-Steps")

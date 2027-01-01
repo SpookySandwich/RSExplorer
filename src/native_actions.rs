@@ -171,12 +171,20 @@ pub(crate) enum Request {
     /// Explorer's Folder Options dialog, which the ⋯ menu's Options opens.
     FolderOptions,
     DefaultManager,
+    /// Installs the search service, which an administrator has to approve.
+    ApproveSearch,
+    FastSearch(bool),
     /// The Shell's Create Shortcut wizard, which the New menu's Shortcut row starts in the
     /// folder being viewed.
     NewShortcut(PathBuf),
 }
 
 impl Request {
+    /// Whether the user is asked to confirm it first.
+    pub(crate) fn asks(&self) -> bool {
+        matches!(self, Self::DefaultManager | Self::ApproveSearch)
+    }
+
     /// Whether a paste right after it needs what it leaves on the clipboard.
     pub(crate) fn uses_clipboard(&self) -> bool {
         match self {
@@ -198,9 +206,9 @@ pub(crate) fn open_link(url: &str, cx: &mut gpui::App) {
 /// Runs on the background shell worker. An empty error string indicates cancellation.
 /// Success for Properties means the Shell accepted the request to display the sheet.
 pub(crate) fn execute(request: Request, owner_hwnd: Option<isize>) -> Result<(), String> {
-    // The default-manager prompt has its own guard after confirmation,
-    // so the comparison driver can inspect the genuine dialog and cancel.
-    if !matches!(request, Request::DefaultManager) {
+    // These setup actions guard the actual change themselves, so the comparison driver
+    // can cancel the confirmation dialog or use an isolated test index.
+    if !request.asks() && !matches!(request, Request::FastSearch(_)) {
         crate::shell::capture::allow_operation("Shell action")?;
     }
     let _running = crate::shell::running::Running::start();
@@ -264,6 +272,10 @@ pub(crate) fn execute(request: Request, owner_hwnd: Option<isize>) -> Result<(),
         }
         Request::CopyPaths(paths) => copy_paths(&paths, owner),
         Request::DefaultManager => crate::default_manager::configure(owner),
+        Request::ApproveSearch => {
+            crate::shell::search_service::approve(owner.map(|hwnd| hwnd.0 as isize))
+        }
+        Request::FastSearch(on) => crate::shell::search_service::switch(on),
         Request::Verb(paths, verb) => {
             if !matches!(&*verb, "copy" | "cut") {
                 return crate::shell::items::invoke_and_stay(paths, verb.into_owned(), owner);

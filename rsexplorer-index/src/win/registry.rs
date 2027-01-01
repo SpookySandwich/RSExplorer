@@ -6,9 +6,7 @@ use std::io;
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use windows::Win32::Foundation::ERROR_SUCCESS;
-use windows::Win32::System::Registry::{
-    HKEY, REG_ROUTINE_FLAGS, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ, RegGetValueW,
-};
+use windows::Win32::System::Registry::{HKEY, REG_ROUTINE_FLAGS, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW};
 use windows::core::PCWSTR;
 use windows_registry::LOCAL_MACHINE;
 
@@ -104,20 +102,6 @@ impl Key {
         self.units(name).map(|units| PathBuf::from(OsString::from_wide(&units)))
     }
 
-    /// A `REG_MULTI_SZ` value's strings.
-    ///
-    /// # Errors
-    ///
-    /// As `units`.
-    pub(crate) fn strings(&self, name: &str) -> io::Result<Vec<String>> {
-        let buf = self.get(name, RRF_RT_REG_MULTI_SZ)?;
-        Ok(buf
-            .split(|&u| u == 0)
-            .filter(|s| !s.is_empty())
-            .map(String::from_utf16_lossy)
-            .collect())
-    }
-
     /// Sets a `REG_MULTI_SZ` value.
     ///
     /// # Errors
@@ -125,6 +109,15 @@ impl Key {
     /// Any error from writing the value.
     pub(crate) fn set_strings(&self, name: &str, values: &[String]) -> io::Result<()> {
         self.0.set_multi_string(name.to_owned(), values).map_err(os_error)
+    }
+
+    /// Sets a `REG_SZ` value.
+    ///
+    /// # Errors
+    ///
+    /// Any error from writing the value.
+    pub(crate) fn set_string(&self, name: &str, value: &str) -> io::Result<()> {
+        self.0.set_string(name, value).map_err(os_error)
     }
 }
 

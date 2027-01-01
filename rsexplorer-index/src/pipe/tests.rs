@@ -311,3 +311,42 @@ fn a_client_that_stops_reading_does_not_hold_up_the_service() {
     server.stop();
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
 }
+
+/// The whole way from the program's switch: the service sees who asks, answers, and then lets go of the index.
+#[test]
+fn an_account_switches_its_own_index_off_and_a_stranger_cannot() {
+    use crate::Index;
+    use crate::engine::Accounts;
+    const OTHER: &str = "S-1-5-21-1-2-3-1002";
+    let me = win::current_user_sid().unwrap();
+    let start = |tag: &str, allowed: Vec<String>| {
+        let (name, access) = test_pipe(tag);
+        let engine = Engine::with_accounts([('T', 7, sample())], Accounts::new(allowed, Vec::new(), |_| Ok(())));
+        let server = serve_on(&name, engine, &access).unwrap();
+        (Index::at(name.trim_start_matches(r"\\.\pipe\")), server)
+    };
+    let drives = |index: &Index| index.status().unwrap().drives.len();
+
+    let (index, server) = start("switch", vec![me.clone()]);
+    index.switch(true).unwrap();
+    assert_eq!(drives(&index), 1);
+    index.switch(false).unwrap();
+    let started = Instant::now();
+    while drives(&index) > 0 {
+        assert!(started.elapsed() < Duration::from_secs(5), "the index is still there");
+        thread::sleep(Duration::from_millis(5));
+    }
+    server.stop();
+
+    let (index, server) = start("switch-shared", vec![me, OTHER.into()]);
+    index.switch(false).unwrap();
+    thread::sleep(Duration::from_millis(100));
+    assert_eq!(drives(&index), 1, "another account still uses it");
+    server.stop();
+
+    let (index, server) = start("switch-stranger", vec![OTHER.into()]);
+    assert!(index.switch(false).is_err());
+    thread::sleep(Duration::from_millis(100));
+    assert_eq!(drives(&index), 1);
+    server.stop();
+}

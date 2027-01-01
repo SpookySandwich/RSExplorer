@@ -382,8 +382,9 @@ pub(crate) fn find(
     live: Option<&Live>,
     filters: Filters,
 ) -> io::Result<Results> {
+    let index = names::index();
     let search = Search {
-        names: &names::index(),
+        names: index.as_ref().map(|index| index as &Names),
         query: query.trim(),
         visibility: listing::Visibility::new(show_hidden),
         cancel,
@@ -403,7 +404,7 @@ enum Reach {
 
 /// What is looked for, wherever that is.
 struct Search<'a> {
-    names: &'a Names,
+    names: Option<&'a Names>,
     query: &'a str,
     visibility: listing::Visibility,
     cancel: &'a AtomicBool,
@@ -530,7 +531,7 @@ impl Search<'_> {
         let known = |folder: &Path| {
             let folders = filters
                 .subfolders
-                .then(|| names::folders(self.names, folder, &wanted, cancel))??;
+                .then(|| names::folders(self.names?, folder, &wanted, cancel))??;
             Some((Rc::new(folders), Folders::SEARCHED))
         };
         match source {

@@ -76,7 +76,7 @@ static GO_ON: AtomicBool = AtomicBool::new(false);
 
 fn search<'a>(names: &'a Names, query: &'a str, filters: Filters) -> Search<'a> {
     Search {
-        names,
+        names: Some(names),
         query,
         visibility: listing::Visibility::new(false),
         cancel: &GO_ON,

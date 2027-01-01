@@ -54,7 +54,9 @@ const ACTION: f32 = 13.;
 const ACTION_GAP: f32 = 14.;
 /// A card narrower than this has its content below its words, and one narrower than that has no
 /// icon either. A few links need more room to stand beside the words in every language.
-const WRAPS: f32 = 476.;
+// Allow the description to wrap before moving a compact switch to its own row.
+const CONTROL_WRAP: f32 = 432.;
+const NOTE_WRAP: f32 = 476.;
 const LINKS_WRAP: f32 = 680.;
 const DROPS_ICON: f32 = 286.;
 
@@ -76,6 +78,9 @@ const SWITCH_HEIGHT: f32 = 26.;
 const SWITCH_MARGIN: f32 = 5.;
 const SWITCH_GAP: f32 = 12.;
 const SWITCH_RING: (f32, f32) = (7., focus::BAND);
+
+const BUTTON_HEIGHT: f32 = 32.;
+const BUTTON_PADDING: f32 = 11.;
 
 const LINK_HEIGHT: f32 = 32.;
 const LINK_PADDING: f32 = 12.;
@@ -116,7 +121,8 @@ impl Content {
     /// Whether it goes below the words in a card with this much room.
     fn wraps(&self, room: f32) -> bool {
         room < match self {
-            Self::Note(_) | Self::Control(_) => WRAPS,
+            Self::Control(_) => CONTROL_WRAP,
+            Self::Note(_) => NOTE_WRAP,
             Self::Links(_) => LINKS_WRAP,
         }
     }
@@ -751,6 +757,41 @@ impl<'a, E: Render + 'static> Page<'a, E> {
                             .bg(colors.knob),
                     ),
             )
+        })
+    }
+
+    /// WinUI's standard button.
+    pub(crate) fn button(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        enabled: bool,
+        run: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> AnyElement {
+        let theme = self.theme;
+        let (key, look) = self.look(id, enabled);
+        let colors = theme.button(look, enabled);
+        let fills =
+            [Look::Rest, Look::Over, Look::Held].map(|look| theme.button(look, enabled).fill);
+        let control = div()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(label)
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(BUTTON_HEIGHT))
+            .px(px(BUTTON_PADDING))
+            .rounded(px(CORNER))
+            .border_1()
+            .border_color(colors.edge)
+            .text_color(colors.ink)
+            .child(label)
+            .children(self.ring(id, CORNER + focus::BAND, OUTSIDE));
+        let control = self.interactive(control, id, enabled, run);
+        motion::between_looks(control, key, look, move |control, at| {
+            control.bg(motion::mix(fills, at))
         })
     }
 

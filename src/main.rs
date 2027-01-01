@@ -153,10 +153,7 @@ fn main() -> std::io::Result<()> {
         Action,
         relay::{self, Pending, Startup},
     };
-    let mut args = std::env::args_os().skip(1).peekable();
-    if args.next_if(|arg| arg == setup::STARTED).is_some() {
-        shell::search_service::asked();
-    }
+    let args = std::env::args_os().skip(1);
     let (initial, selected, activate, sign_in) = match launch::parse(args)? {
         Action::Browse {
             initial,

@@ -10,7 +10,7 @@ use windows::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSin
 use windows::Win32::UI::Shell::{
     SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SetForegroundWindow};
 use windows::core::PCWSTR;
 /// Runs `exe args` elevated, with the UAC prompt shown over `owner`, waits for it to finish and returns its exit
 /// code.
@@ -37,7 +37,13 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> io::
     };
     // SAFETY: `info` has its size set and points to `verb`, `file` and `params`, NUL-terminated strings that outlive
     // the call.
-    unsafe { ShellExecuteExW(&raw mut info) }.map_err(os_error)?;
+    let started = unsafe { ShellExecuteExW(&raw mut info) };
+    if owner.is_some() {
+        // The prompt took the foreground, and Windows gives it to whatever window is next.
+        // SAFETY: a window that is gone by now makes the call fail.
+        let _ = unsafe { SetForegroundWindow(info.hwnd) };
+    }
+    started.map_err(os_error)?;
     // SAFETY: `ShellExecuteExW` gave this handle to the caller to close, as `SEE_MASK_NOCLOSEPROCESS` asks, and nothing
     // else owns or closes it.
     let process = unsafe { OwnedHandle::from_raw_handle(info.hProcess.0) };

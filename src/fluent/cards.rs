@@ -19,6 +19,12 @@ pub(crate) struct Card {
     pub detail: Rgba,
 }
 
+pub(crate) struct Button {
+    pub fill: Rgba,
+    pub edge: Rgba,
+    pub ink: Rgba,
+}
+
 pub(crate) struct Switch {
     pub track: Rgba,
     pub edge: Rgba,
@@ -87,6 +93,35 @@ impl Theme {
             lit: over(self.window, lit),
             ink: words,
             detail,
+        }
+    }
+
+    /// A button that lies on a card.
+    pub(crate) fn button(self, look: Look, enabled: bool) -> Button {
+        let card = self.card(look, enabled);
+        if self.contrast {
+            return Button {
+                fill: rgb(card.fill),
+                edge: rgb(card.edge),
+                ink: card.ink,
+            };
+        }
+        // ControlFillColorDefault, Secondary, Tertiary and Disabled. The edge is
+        // ControlStrokeColorDefault, or Secondary on a light page, where the card is as white.
+        let (fill, edge) = match (self.dark(), enabled, look) {
+            (true, false, _) => (0x0BFFFFFF, 0x12FFFFFF),
+            (true, _, Look::Rest) => (0x0FFFFFFF, 0x18FFFFFF),
+            (true, _, Look::Over) => (0x15FFFFFF, 0x18FFFFFF),
+            (true, _, Look::Held) => (0x08FFFFFF, 0x12FFFFFF),
+            (false, false, _) => (0x4DF9F9F9, 0x0F000000),
+            (false, _, Look::Rest) => (0xB3FFFFFF, 0x29000000),
+            (false, _, Look::Over) => (0x80F9F9F9, 0x29000000),
+            (false, _, Look::Held) => (0x4DF9F9F9, 0x0F000000),
+        };
+        Button {
+            fill: ink(fill),
+            edge: ink(edge),
+            ink: card.ink,
         }
     }
 

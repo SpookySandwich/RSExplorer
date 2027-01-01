@@ -9,13 +9,49 @@ fn session(label: &str, steps: &str, initial: &str) -> PathBuf {
         &format!("active;mods,plain;dpi,100;client,500,360;wait,400;caption;still;{steps}"),
         || PathBuf::from(env!("CARGO_MANIFEST_DIR")),
         "client",
-        |dir, command| {
-            let profile = dir.join("profile/RSExplorer");
-            fs::create_dir_all(&profile).unwrap();
-            fs::write(profile.join("preferences.txt"), initial).unwrap();
-            command.args(["-Launch", "Session"]);
-        },
+        |dir, command| first_launch(dir, command, initial),
     )
+}
+
+fn first_launch(dir: &Path, command: &mut Command, initial: &str) {
+    let profile = dir.join("profile/RSExplorer");
+    fs::create_dir_all(&profile).unwrap();
+    fs::write(profile.join("preferences.txt"), initial).unwrap();
+    command.args(["-Launch", "Session"]);
+}
+
+#[cfg(feature = "comparison")]
+#[test]
+#[ignore = "requires the comparison build and a private Windows desktop"]
+fn fast_search_is_a_button_until_it_is_approved_and_a_switch_from_then_on() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let dir = capture_configured(
+        "setup-fast-search",
+        concat!(
+            "active;mods,plain;dpi,100;client,500,360;wait,800;move,10,100;wait,300;still;",
+            "click,420,219;move,10,100;wait,670;still;",
+            "click,447,219;move,10,100;wait,670;still;",
+            "click,447,219;move,10,100;wait,670;still;escape;wait,870;caption"
+        ),
+        || root.clone(),
+        "client",
+        |dir, command| {
+            first_launch(dir, command, &format!("version=1\n{}\n", tab(&root)));
+            command.env("RSEXPLORER_COMPARE_INDEX", "private-welcome-index");
+        },
+    );
+    let [button, on, off, again] = [0, 1, 2, 3].map(|frame| screenshot(&dir, frame));
+    let track = (420, 202);
+    for other in [&button, &off] {
+        assert!(delta(&on, track, other, track, (52, 35)) > 300);
+    }
+    assert!(delta(&button, track, &off, track, (52, 35)) > 100);
+    assert!(delta(&on, track, &again, track, (52, 35)) < 15);
+    // Warm accent on the track, dark on the knob. Off has no accent fill.
+    assert!(on.get_pixel(438, 219)[0] > 150);
+    assert!(off.get_pixel(454, 219)[0] < 115);
+    let captions = fs::read_to_string(dir.join("captions.txt")).unwrap();
+    assert_eq!(captions.trim(), "assets - RSExplorer");
 }
 
 fn tab(path: &Path) -> String {
@@ -111,6 +147,21 @@ fn a_legacy_icon_preference_does_not_add_a_setup_step() {
         "key,tab;wait,250;still;enter;wait,820;dialogs;decline-default;wait,490;still;escape;wait,980;caption;still",
         &format!("version=1\nwindows_icons=false\n{}\n", tab(&root)),
     );
+    // At 500 × 360 both switches fit beside the text. A scrollbar here hides the bottom
+    // of the second card behind the footer even though the window has enough room.
+    if comparison_binary()
+        .with_file_name("rsexplorer-index.exe")
+        .is_file()
+    {
+        let compact = screenshot(&dir, 0);
+        let thumb = (489..494).any(|x| {
+            (60..300)
+                .filter(|&y| compact.get_pixel(x, y)[1] > 90)
+                .count()
+                > 25
+        });
+        assert!(!thumb, "the options overflowed at 500 × 360");
+    }
     // Tab from the page must land directly on Default file manager.
     // The isolated driver only declines a prompt with the exact expected title.
     let dialogs = fs::read_to_string(dir.join("dialogs.txt")).unwrap();
@@ -168,11 +219,15 @@ fn a_legacy_profile_and_a_new_profile_use_the_same_windows_commands() {
 #[test]
 #[ignore = "requires the RSExplorerRef fixture and an isolated Windows desktop"]
 fn about_closes_and_opens_from_the_keyboard() {
-    // Tab goes over the switch and Folder Options to the header of About, which is open at first.
+    // A packaged build also includes the Fast search switch.
+    let packaged = comparison_binary()
+        .with_file_name("rsexplorer-index.exe")
+        .is_file();
+    let fast_search = if packaged { "key,tab;" } else { "" };
     let dir = capture(
         "settings-about",
         &format!(
-            "{OPEN_SETTINGS}caption;key,tab;key,tab;key,tab;wait,215;enter;wait,515;caption;still;enter;wait,620;caption;still"
+            "{OPEN_SETTINGS}caption;key,tab;{fast_search}key,tab;key,tab;wait,215;enter;wait,515;caption;still;enter;wait,620;caption;still"
         ),
     );
     let titles = fs::read_to_string(dir.join("captions.txt")).unwrap();
@@ -187,13 +242,14 @@ fn about_closes_and_opens_from_the_keyboard() {
     let closed = screenshot(&dir, 3);
     let reopened = screenshot(&dir, 4);
     // The rows are attached to the header. Its ring reaches three points into the first.
-    let below = (106, 440);
+    let top = if packaged { 514 } else { 440 };
+    let below = (106, top);
     let area = (998, 200);
     assert!(delta(&before, below, &closed, below, area) > 1000);
     assert!(delta(&before, below, &reopened, below, area) < 30);
     // Nothing is left of them, not even an edge.
-    let page = closed.get_pixel(20, 440);
-    let rest = image::imageops::crop_imm(&closed, 106, 440, 998, 200).to_image();
+    let page = closed.get_pixel(20, top);
+    let rest = image::imageops::crop_imm(&closed, 106, top, 998, 200).to_image();
     assert!(rest.pixels().all(|pixel| pixel == page));
 }
 

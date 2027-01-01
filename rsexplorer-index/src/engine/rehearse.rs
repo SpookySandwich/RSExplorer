@@ -2,7 +2,7 @@
 //! without an administrator's rights.
 
 use super::stop::question_bit;
-use super::{Engine, Log, Slot, ms};
+use super::{Accounts, Engine, Log, Slot, ms};
 use crate::proto::DriveState;
 use crate::tree::{ROOT, RecordState};
 use std::collections::HashSet;
@@ -26,7 +26,7 @@ impl Engine {
         serial: u32,
         read: impl Fn() -> Vec<(u32, RecordState)> + Send + 'static,
     ) -> Arc<Engine> {
-        let engine = Arc::new(Engine::new(PathBuf::new(), Log::none()));
+        let engine = Arc::new(Engine::new(PathBuf::new(), Accounts::none(), Log::none()));
         let slot = Arc::new(Slot::new(letter));
         engine
             .slots

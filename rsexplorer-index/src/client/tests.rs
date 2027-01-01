@@ -195,3 +195,12 @@ fn what_is_no_folder_is_not_asked_about() {
     let answer = index.search(&missing, true, &Test::anything(), &NEVER, &mut |_| {});
     elsewhere(&answer);
 }
+
+#[test]
+fn only_an_older_service_is_outdated() {
+    assert!(older("0.1.0", "0.1.1"));
+    assert!(older("0.9.0", "0.10.0"));
+    assert!(older("", "0.1.0"), "the first ones didn't record their version");
+    assert!(!older("0.1.0", "0.1.0"));
+    assert!(!older("1.0.0", "0.9.9"), "a newer service is left alone");
+}

@@ -29,7 +29,7 @@ pub(crate) use language::{sort_key, testing};
 pub(crate) use pipes::{pipe_available, wait_for_pipe};
 pub(crate) use place::place_of;
 pub(crate) use security::{current_user_sid, owner_of};
-pub(crate) use services::service_exists;
+pub(crate) use services::{allowed_users, installed_version, switched_off};
 pub(crate) use shell::run_elevated;
 
 #[cfg(feature = "service")]
@@ -46,7 +46,7 @@ pub(crate) use process::{give_back, high_qos, load_only_from_system};
 #[cfg(feature = "service")]
 pub(crate) use registry::{Key, data_dir, program_files};
 #[cfg(feature = "service")]
-pub(crate) use security::{SecurityDescriptor, interactive_user_sid, is_elevated, is_sid};
+pub(crate) use security::{SecurityDescriptor, client_sid, interactive_user_sid, is_elevated, is_sid};
 #[cfg(feature = "rehearsal")]
 pub(crate) use volumes::last_usn;
 #[cfg(all(test, feature = "rehearsal"))]

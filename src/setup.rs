@@ -31,9 +31,6 @@ use windows::Win32::{
     },
 };
 
-/// Before any other switch: setup started this process and has just asked about the search service.
-pub(crate) const STARTED: &str = "--from-setup";
-
 /// Any error.
 const FAILED: i32 = 1;
 /// `Close`: something still runs, a copy or a dialog. It goes on, and nothing else was ended.
@@ -52,8 +49,8 @@ const PATIENCE: Duration = Duration::from_secs(10);
 pub(crate) enum Step {
     /// Ends the copy of RSExplorer in this folder, whichever version it is.
     Close(PathBuf),
-    /// Installs the search service if it is missing or older. Windows asks over this window of setup's.
-    InstallService(Option<isize>),
+    /// Updates the search service only for an account that already uses it.
+    UpdateService(Option<isize>),
     /// Takes out of Windows what this copy put there, as `--uninstall` does.
     Uninstall(Option<isize>),
 }
@@ -62,7 +59,7 @@ impl Step {
     pub(crate) fn run(self) -> i32 {
         let ended = match self {
             Self::Close(folder) => close(&folder, PATIENCE),
-            Self::InstallService(window) => search_service::install(window).map(|()| 0),
+            Self::UpdateService(window) => search_service::update(window).map(|()| 0),
             Self::Uninstall(window) => {
                 default_manager::withdraw().map(|()| match search_service::remove(window) {
                     Ok(true) => 0,
@@ -191,17 +188,19 @@ mod tests {
         os::windows::process::CommandExt,
         process::{Command, Stdio},
     };
+    use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
     #[test]
     fn what_still_runs_is_waited_for_and_never_ended() {
-        const NO_WINDOW: u32 = 0x0800_0000;
         let folder = std::env::temp_dir().join(format!("rsexplorer-setup-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         assert_eq!(close(&folder, PATIENCE).unwrap(), 0, "no program there");
 
         let program = folder.join("RSExplorer.exe");
-        let shell = std::env::var_os("ComSpec").unwrap();
+        let shell = crate::shell::windows_directory()
+            .unwrap()
+            .join(r"System32\cmd.exe");
         std::fs::copy(&shell, &program).unwrap();
         assert_eq!(close(&folder, PATIENCE).unwrap(), 0, "it does not run");
 
@@ -211,11 +210,11 @@ mod tests {
                 .args(["/d", "/c", "pause"])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::null())
-                .creation_flags(NO_WINDOW)
+                .creation_flags(CREATE_NO_WINDOW.0)
                 .spawn()
                 .unwrap()
         };
-        let mut other = wait(Path::new(&shell));
+        let mut other = wait(&shell);
         let mut own = wait(&program);
         let short = Duration::from_millis(300);
         assert_eq!(close(&folder, short).unwrap(), RAN | BUSY);

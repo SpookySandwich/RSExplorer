@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 /// Its name in Windows' list of services, as `sc query` takes it.
+#[cfg(feature = "service")]
 pub(crate) const SERVICE: &str = "RSExplorerIndex";
 
 /// What Services and Task Manager call it.
@@ -24,8 +25,16 @@ pub(crate) const FOLDER: &str = "RSExplorer search index";
 pub(crate) const PIPE: &str = r"\\.\pipe\ProtectedPrefix\Administrators\rsexplorer-index-v1";
 
 /// The registry key under which the service's installer records who may use it.
-#[cfg(feature = "service")]
 pub(crate) const PARAMETERS: &str = r"SYSTEM\CurrentControlSet\Services\RSExplorerIndex\Parameters";
+
+/// Accounts that have enabled Fast search, stored as a list of SIDs.
+pub(crate) const ALLOWED_USERS: &str = "AllowedUsers";
+
+/// Those of them that have switched it off since, which takes no approval.
+pub(crate) const SWITCHED_OFF: &str = "SwitchedOff";
+
+/// The version of the service that is installed. The first ones, which have no switch, didn't record it.
+pub(crate) const INSTALLED_VERSION: &str = "Version";
 
 #[cfg(test)]
 #[cfg(feature = "service")]

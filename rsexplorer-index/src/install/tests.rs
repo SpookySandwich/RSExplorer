@@ -19,6 +19,7 @@ fn nothing_is_installed_or_removed_without_an_administrators_rights() {
         return;
     }
     assert_eq!(install(Some(ME)).unwrap_err().raw_os_error(), Some(740));
+    assert_eq!(disable(ME).unwrap_err().raw_os_error(), Some(740));
     assert_eq!(uninstall().unwrap_err().raw_os_error(), Some(740));
 }
 
@@ -255,6 +256,47 @@ fn updates_the_service_there_and_adds_the_user() {
 }
 
 #[test]
+fn disabling_the_last_account_stops_the_index_and_removes_its_data() {
+    let (scratch, manager) = (Scratch::new("last-account"), Fake::default());
+    scratch.installed(&manager);
+    disable_for(&manager, &scratch.places, &scratch.build, OTHER).unwrap();
+    scratch.assert_gone(&manager, "last account opted out");
+    assert_eq!(*manager.log.borrow(), ["stop", "delete"]);
+    assert!(scratch.build.is_file(), "it can be enabled again");
+    disable_for(&manager, &scratch.places, &scratch.build, OTHER).unwrap();
+    assert_eq!(*manager.log.borrow(), ["stop", "delete"]);
+    put_in_place(&manager, &scratch.places, &scratch.build, Some(OTHER)).unwrap();
+    assert_eq!(manager.registered().unwrap().users, [OTHER]);
+}
+
+#[test]
+fn disabling_one_account_preserves_the_other_account_and_snapshot() {
+    let (scratch, manager) = (Scratch::new("shared"), Fake::default());
+    scratch.installed(&manager);
+    let original = manager.registered();
+    disable_for(&manager, &scratch.places, &scratch.build, ME).unwrap();
+    assert!(manager.log.borrow().is_empty());
+    manager.change(|s| s.users.push(ME.into()));
+    disable_for(&manager, &scratch.places, &scratch.build, &ME.to_lowercase()).unwrap();
+    assert_eq!(manager.registered(), original);
+    assert_eq!(*manager.log.borrow(), ["stop", "record", "start"]);
+    assert_eq!(fs::read(scratch.places.data.join("C.idx")).unwrap(), b"every name");
+}
+
+#[test]
+fn a_failed_change_keeps_the_shared_access_list() {
+    for fails in ["stop", "record", "start"] {
+        let (scratch, manager) = (Scratch::new(&format!("shared-{fails}")), Fake::failing(fails));
+        scratch.installed(&manager);
+        manager.change(|s| s.users.push(ME.into()));
+        assert!(disable_for(&manager, &scratch.places, &scratch.build, ME).is_err());
+        let service = manager.registered().unwrap();
+        assert_eq!(service.users, [OTHER, ME]);
+        assert!(service.running || fails == "start");
+    }
+}
+
+#[test]
 fn a_new_service_that_fails_at_any_step_leaves_nothing_behind() {
     for fails in ["create", "configure", "record", "start"] {
         let (scratch, manager) = (Scratch::new(&format!("fails-{fails}")), Fake::failing(fails));
@@ -271,10 +313,10 @@ fn an_update_that_fails_leaves_the_service_there() {
         let (scratch, manager) = (Scratch::new(&format!("keeps-{fails}")), Fake::failing(fails));
         scratch.installed(&manager);
         assert!(put_in_place(&manager, &scratch.places, &scratch.build, Some(ME)).is_err());
-        assert!(
-            manager.registered().is_some() && scratch.places.exe().exists(),
-            "{fails}"
-        );
+        let registered = manager.registered().unwrap();
+        assert_eq!(registered.users, [OTHER], "{fails}");
+        assert!(registered.running || fails == "start");
+        assert!(scratch.places.exe().exists(), "{fails}");
     }
 }
 

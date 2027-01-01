@@ -1,7 +1,7 @@
 //! Running as a Windows service: the control dispatcher, reporting state to the service manager, and the run loop.
 
-use crate::engine::{Engine, Stop};
-use crate::win::{self, os_error, wide};
+use crate::engine::{Accounts, Engine, Stop};
+use crate::win::{self, Key, os_error, wide};
 use crate::{names, pipe};
 use std::io;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -13,9 +13,6 @@ use windows::Win32::System::Services::{
     SERVICE_WIN32_OWN_PROCESS, SetServiceStatus, StartServiceCtrlDispatcherW,
 };
 use windows::core::{PCWSTR, PWSTR};
-
-/// The registry value, under [`names::PARAMETERS`], that lists the users (SIDs) who may use the service.
-pub(crate) const ALLOWED_USERS: &str = "AllowedUsers";
 
 /// Runs the index until `stop` is set: answers on the pipe once it's listening (the drives fill
 /// in as they're read), then stops the workers, which save their snapshots.
@@ -29,8 +26,12 @@ fn run(stop: &Stop, ready: impl FnOnce()) -> io::Result<()> {
     let _ = rayon::ThreadPoolBuilder::new()
         .start_handler(|_| win::high_qos())
         .build_global();
-    let allowed = win::Key::open(names::PARAMETERS).and_then(|key| key.strings(ALLOWED_USERS));
-    let engine = Engine::start(win::data_dir()?);
+    let allowed = win::allowed_users();
+    let users = allowed.as_ref().map_or_else(|_| Vec::new(), Clone::clone);
+    let accounts = Accounts::new(users, win::switched_off().unwrap_or_default(), |off| {
+        Key::create(names::PARAMETERS)?.set_strings(names::SWITCHED_OFF, off)
+    });
+    let engine = Engine::start(win::data_dir()?, accounts);
     engine.log.line(&match &allowed {
         Ok(users) => format!("{} users besides administrators may use it", users.len()),
         Err(e) => format!("only administrators may use it: the list of users can't be read ({e})"),

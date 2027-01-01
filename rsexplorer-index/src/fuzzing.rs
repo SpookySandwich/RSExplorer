@@ -295,6 +295,8 @@ fn answered(request: &Request) {
         Request::Search(search) => engine
             .search(search, &mut wire, &|| false)
             .expect("memory takes anything"),
+        // It takes an account, which the pipe asks Windows for.
+        Request::Switch(_) => return,
     }
     let mut wire = &wire[..];
     let mut last = None;

@@ -3,7 +3,6 @@
 //! file its users could replace), registered to start with Windows, and told who may query it.
 
 use crate::names;
-use crate::service::ALLOWED_USERS;
 use crate::win::{self, Key, os_error, wide};
 use std::fs;
 use std::io;
@@ -156,35 +155,92 @@ fn only_signed_in(user: &str, signed_in: &str) -> io::Result<()> {
 /// When a step fails. A service that wasn't there before is then gone again.
 fn put_in_place<M: Manager>(manager: &M, places: &Places, exe: &Path, allow: Option<&str>) -> io::Result<()> {
     let existing = manager.open()?;
-    let new = existing.is_none();
+    // Read before stopping. An unreadable registration must not interrupt other accounts.
+    let previous = if existing.is_some() {
+        manager.users()?
+    } else {
+        Vec::new()
+    };
+    if let Some(service) = &existing {
+        manager.stop(service)?;
+    }
     let result = (|| {
-        if let Some(service) = &existing {
-            manager.stop(service)?;
-        }
         let target = places.exe();
         fs::create_dir_all(&places.dir)?;
         if !same_file(exe, &target) {
             retrying(|| fs::copy(exe, &target))?;
         }
-        let mut users = if new { Vec::new() } else { manager.users()? };
-        let service = match existing {
+        let fresh;
+        let service = match &existing {
             Some(service) => service,
-            None => manager.create(&target)?,
+            None => {
+                fresh = manager.create(&target)?;
+                &fresh
+            }
         };
-        manager.configure(&service, &target)?;
-        users.extend(
-            allow
-                .filter(|user| win::is_sid(user) && !users.iter().any(|u| u == user))
-                .map(str::to_owned),
-        );
+        manager.configure(service, &target)?;
+        let mut users = previous.clone();
+        if let Some(user) = allow
+            && win::is_sid(user)
+            && !users.iter().any(|sid| sid.eq_ignore_ascii_case(user))
+        {
+            users.push(user.to_owned());
+        }
         manager.set_users(&users)?;
-        manager.start(&service)
+        manager.start(service)
     })();
-    if new && result.is_err() {
-        // The first failure is the one to report.
-        let _ = remove(manager, places, exe);
+    if result.is_err() {
+        // Never leave a new account opted in if starting its index failed.
+        if let Some(service) = &existing {
+            let _ = manager.set_users(&previous);
+            let _ = manager.start(service);
+        } else {
+            let _ = remove(manager, places, exe);
+        }
     }
     result
+}
+
+/// Disables Fast search for the signed-in account.
+///
+/// # Errors
+///
+/// When permission is denied or the service cannot be updated or removed.
+pub(crate) fn disable(user: &str) -> io::Result<()> {
+    if !win::is_elevated() {
+        return Err(not_elevated());
+    }
+    only_signed_in(user, &win::interactive_user_sid()?)?;
+    disable_for(&Windows::open()?, &Places::windows()?, &std::env::current_exe()?, user)
+}
+
+/// The service reads its access list when opening the pipe. Restart only when the list changes,
+/// keeping the existing index for any remaining accounts.
+///
+/// # Errors
+///
+/// When Windows cannot apply the change. Try to restore the previous registration on failure.
+fn disable_for<M: Manager>(manager: &M, places: &Places, own: &Path, user: &str) -> io::Result<()> {
+    let Some(service) = manager.open()? else {
+        return Ok(());
+    };
+    let users = manager.users()?;
+    let mut remaining = users.clone();
+    remaining.retain(|sid| !sid.eq_ignore_ascii_case(user));
+    if remaining == users {
+        return Ok(());
+    }
+    if remaining.is_empty() {
+        drop(service);
+        return remove(manager, places, own);
+    }
+    manager.stop(&service)?;
+    if let Err(error) = manager.set_users(&remaining).and_then(|()| manager.start(&service)) {
+        let _ = manager.set_users(&users);
+        let _ = manager.start(&service);
+        return Err(error);
+    }
+    Ok(())
 }
 
 /// Stops and removes the service, its snapshots and the installed executable.
@@ -437,7 +493,8 @@ impl Manager for Windows {
         }
         .map_err(os_error)?;
         restart_after_a_crash(service)?;
-        drop_privileges(service)
+        drop_privileges(service)?;
+        Key::create(names::PARAMETERS)?.set_string(names::INSTALLED_VERSION, crate::VERSION)
     }
 
     fn delete(&self, service: Sc) -> io::Result<()> {
@@ -446,14 +503,16 @@ impl Manager for Windows {
     }
 
     fn users(&self) -> io::Result<Vec<String>> {
-        match Key::open(names::PARAMETERS).and_then(|key| key.strings(ALLOWED_USERS)) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-            other => other,
-        }
+        win::allowed_users()
     }
 
     fn set_users(&self, users: &[String]) -> io::Result<()> {
-        Key::create(names::PARAMETERS)?.set_strings(ALLOWED_USERS, users)
+        let key = Key::create(names::PARAMETERS)?;
+        key.set_strings(names::ALLOWED_USERS, users)?;
+        // An account that is approved again later starts with the index on.
+        let mut off = win::switched_off()?;
+        off.retain(|sid| users.contains(sid));
+        key.set_strings(names::SWITCHED_OFF, &off)
     }
 }
 

@@ -345,12 +345,6 @@ impl Pending {
             cx.set_global(opening);
         }
         let result = windows_ui::open_workspace(cx, folder, selected, preferences, restore_session);
-        if restore_session && let Ok(window) = &result {
-            // The program itself was started, not a folder through it.
-            let _ = window.update(cx, |workspace, window, _| {
-                workspace.offer_search_service(window);
-            });
-        }
         if let Some((_, reply)) = self.reply {
             let _ = reply.send(result.is_ok());
         }

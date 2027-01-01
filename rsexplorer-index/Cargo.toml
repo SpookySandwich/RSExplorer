@@ -1,7 +1,7 @@
 # Filename search for whole NTFS drives, cut down from glint's index (README.md says what came from where).
 [package]
 name = "rsexplorer-index"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 license = "GPL-3.0-or-later"
 rust-version = "1.100"
@@ -14,7 +14,7 @@ description = "Keeps the names of the files on the PC's NTFS drives and finds th
 [features]
 default = ["service"]
 # The service and its installer. The program itself takes this crate without it: the client alone.
-service = ["dep:memchr", "dep:rayon", "dep:thiserror", "dep:windows-registry"]
+service = ["dep:memchr", "dep:rayon", "dep:thiserror"]
 # Lets a test ask an index behind another pipe than the service's. Never in a program that is given to others.
 any-pipe = []
 # A made-up drive behind a pipe of its own, to rehearse the owner's test without installing anything.
@@ -38,7 +38,7 @@ rayon = { version = "1.12", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = { version = "2", optional = true }
-windows-registry = { version = "0.6", optional = true }
+windows-registry = "0.6"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Globalization",

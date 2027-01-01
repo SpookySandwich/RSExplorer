@@ -915,19 +915,11 @@ impl Workspace {
         self.tabs_changed(cx);
     }
 
-    /// Once there is a window to browse in, Windows can ask the user to approve the search service.
-    pub(crate) fn offer_search_service(&self, window: &Window) {
-        if !self.welcome {
-            crate::shell::search_service::offer(crate::owner_hwnd(window));
-        }
-    }
-
     pub(crate) fn start_browsing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !std::mem::take(&mut self.welcome) {
             return;
         }
         self.window_title = SharedString::default();
-        self.offer_search_service(window);
         // An upgraded profile can have Settings selected before its first
         // welcome. Keep those tabs, and resume browsing in a folder.
         if self.tabs[self.active].is_settings() {

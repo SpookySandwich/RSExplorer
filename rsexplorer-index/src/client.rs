@@ -107,6 +107,23 @@ impl Index {
         }
     }
 
+    /// Switches the index on or off for this account, for which Windows doesn't ask again. The service keeps no index
+    /// while every account has it off.
+    ///
+    /// # Errors
+    ///
+    /// As [`Index::status`], and when the service can't keep the choice.
+    pub fn switch(&self, on: bool) -> io::Result<()> {
+        let mut pipe = self.connect()?;
+        proto::write_request(&mut pipe, &Request::Switch(on))?;
+        let never = AtomicBool::new(false);
+        match answer(&mut self.patient(&mut pipe, &never), &mut |_| {})? {
+            (Message::Switched, _) => Ok(()),
+            (Message::Elsewhere(why), _) => Err(io::Error::other(why)),
+            _ => Err(unexpected()),
+        }
+    }
+
     /// Asks about `folder`, and asks again for as long as its drive is being read.
     ///
     /// # Errors
@@ -265,10 +282,41 @@ impl Read for Patient<'_> {
     }
 }
 
-/// Whether the service is installed, running or not.
-#[must_use]
-pub fn installed() -> bool {
-    win::service_exists(names::SERVICE)
+/// How the service stands for an account that it was approved for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Registration {
+    /// Whether the account has the index switched on.
+    pub on: bool,
+    /// Whether the service is older than this crate.
+    pub outdated: bool,
+}
+
+/// How the service stands for this account, even if it is temporarily stopped. `None` when it wasn't approved for it:
+/// having administrative access to someone else's index doesn't count.
+///
+/// # Errors
+///
+/// When Windows can't read the registration or identify the user.
+pub fn registration() -> io::Result<Option<Registration>> {
+    let users = win::allowed_users()?;
+    if users.is_empty() {
+        return Ok(None);
+    }
+    let user = win::current_user_sid()?;
+    let holds = |accounts: &[String]| accounts.iter().any(|sid| sid.eq_ignore_ascii_case(&user));
+    if !holds(&users) {
+        return Ok(None);
+    }
+    Ok(Some(Registration {
+        on: !holds(&win::switched_off()?),
+        outdated: older(&win::installed_version()?, crate::VERSION),
+    }))
+}
+
+/// Whether one version is older than another.
+fn older(version: &str, than: &str) -> bool {
+    let numbers = |text: &str| -> Vec<u32> { text.split('.').map(|part| part.parse().unwrap_or(0)).collect() };
+    numbers(version) < numbers(than)
 }
 
 /// Installs the service for the current user, or puts the one there up to date, and starts it. `exe` is the service's
@@ -282,13 +330,14 @@ pub fn install(exe: &Path, owner: Option<isize>) -> io::Result<()> {
     elevated(exe, &format!("install --allow-sid {user}"), owner)
 }
 
-/// Stops and removes the service with its index and its copy of the executable.
+/// Removes this account from the index. For the last account, also stops and removes the service and its data.
 ///
 /// # Errors
 ///
 /// As [`install`].
 pub fn uninstall(exe: &Path, owner: Option<isize>) -> io::Result<()> {
-    elevated(exe, "uninstall", owner)
+    let user = win::current_user_sid()?;
+    elevated(exe, &format!("uninstall --remove-sid {user}"), owner)
 }
 
 /// Runs `exe args` behind the approval prompt.

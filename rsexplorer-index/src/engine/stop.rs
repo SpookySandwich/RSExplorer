@@ -50,6 +50,11 @@ impl StopShared {
         self.wake.notify_all();
     }
 
+    /// As it was before anything was set or poked, for workers that start again.
+    pub(super) fn reset(&self) {
+        *self.state.lock().unwrap_or_else(PoisonError::into_inner) = StopState::default();
+    }
+
     pub(crate) fn is_set(&self) -> bool {
         self.state.lock().unwrap_or_else(PoisonError::into_inner).stopped
     }

@@ -18,6 +18,8 @@ pub fn run() -> i32 {
         ["service"] => service::dispatch(),
         // Started by the program, behind the approval prompt.
         ["install", "--allow-sid", user] => install::install(Some(user)),
+        ["uninstall", "--remove-sid", user] => install::disable(user),
+        // An administrator explicitly removing the service for the whole machine.
         ["uninstall"] => install::uninstall(),
         _ => Err(io::ErrorKind::InvalidInput.into()),
     };

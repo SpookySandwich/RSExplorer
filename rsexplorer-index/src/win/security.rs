@@ -20,9 +20,10 @@ use windows::{
         Authorization::{
             ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW, SDDL_REVISION_1,
         },
-        SECURITY_ATTRIBUTES, TOKEN_ELEVATION, TokenElevation,
+        RevertToSelf, SECURITY_ATTRIBUTES, TOKEN_ELEVATION, TokenElevation,
     },
-    Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    Win32::System::Pipes::ImpersonateNamedPipeClient,
+    Win32::System::Threading::{GetCurrentThread, OpenProcess, OpenThreadToken, PROCESS_QUERY_LIMITED_INFORMATION},
     Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId},
     core::PCWSTR,
 };
@@ -134,6 +135,29 @@ pub(crate) fn interactive_user_sid() -> io::Result<String> {
     // SAFETY: `OpenProcessToken` just returned this handle, which nothing else owns or closes.
     let token = unsafe { owned(token) };
     user_sid(&token)
+}
+
+/// The user at the other end of a pipe that this process serves, once something was read from it. Windows says who it
+/// is, so a client can't pass for another.
+///
+/// # Errors
+///
+/// When the client lets nobody see who it is, or its token can't be read.
+#[cfg(feature = "service")]
+pub(crate) fn client_sid(pipe: &super::Handle) -> io::Result<String> {
+    // SAFETY: `pipe` is open.
+    unsafe { ImpersonateNamedPipeClient(pipe.raw()) }.map_err(os_error)?;
+    let mut token = HANDLE::default();
+    // SAFETY: the thread's own pseudo-handle; `token` is a local the call writes.
+    let opened = unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, true, &raw mut token) };
+    // SAFETY: the call takes nothing.
+    if unsafe { RevertToSelf() }.is_err() {
+        // This thread must not go on as somebody else.
+        std::process::abort();
+    }
+    opened.map_err(os_error)?;
+    // SAFETY: `OpenThreadToken` just opened this handle, which nothing else owns or closes.
+    user_sid(&unsafe { owned(token) })
 }
 
 /// The user of the open `token`, e.g. "S-1-5-21-…-1001".

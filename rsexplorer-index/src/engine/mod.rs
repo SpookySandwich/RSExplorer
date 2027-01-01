@@ -13,6 +13,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+mod accounts;
 mod follow;
 mod log;
 mod queries;
@@ -23,6 +24,7 @@ mod stop;
 mod tests;
 mod watch;
 
+pub(crate) use accounts::Accounts;
 pub(crate) use log::Log;
 pub(crate) use stop::Stop;
 
@@ -182,6 +184,9 @@ pub(crate) struct Engine {
     /// Searches now running. Compaction waits until it is zero, because it holds the tree's write lock. The count
     /// is only advisory, so `Relaxed` is enough.
     active_requests: AtomicUsize,
+    /// Whether the drives are indexed. Locked while that changes.
+    running: Mutex<bool>,
+    pub accounts: Accounts,
     pub log: Log,
 }
 
@@ -191,50 +196,91 @@ impl Engine {
         RequestGuard(&self.active_requests)
     }
 
-    fn new(data: PathBuf, log: Log) -> Engine {
+    fn new(data: PathBuf, accounts: Accounts, log: Log) -> Engine {
         Engine {
             data,
             slots: RwLock::default(),
             stop: Stop::default(),
             workers: Mutex::default(),
             active_requests: AtomicUsize::new(0),
+            running: Mutex::default(),
+            accounts,
             log,
         }
     }
 
-    pub(crate) fn start(data: PathBuf) -> Arc<Engine> {
+    pub(crate) fn start(data: PathBuf, accounts: Accounts) -> Arc<Engine> {
         let made = fs::create_dir_all(&data);
         let log = Log::open(&data.join("service.log"));
         if let Err(e) = made {
             log.line(&format!("couldn't create {}: {e}", data.display()));
         }
-        let engine = Arc::new(Engine::new(data, log));
+        let engine = Arc::new(Engine::new(data, accounts, log));
         engine.log.line(&format!("starting {}", crate::VERSION));
-        engine.discover();
-        engine.forget_absent_drives();
+        engine.follow_accounts();
+        engine
+    }
+
+    /// Indexes the drives while any account has the index on. Once none has, it takes no memory, and only the
+    /// snapshots are kept, to start from the next time.
+    pub(crate) fn follow_accounts(self: &Arc<Self>) {
+        let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+        let on = self.accounts.any_on();
+        if on == *running {
+            return;
+        }
+        *running = on;
+        if on {
+            self.index_drives();
+        } else {
+            self.end_workers();
+            crate::win::give_back();
+        }
+    }
+
+    fn index_drives(self: &Arc<Self>) {
+        self.stop.reset();
+        self.log.line("the index is on");
+        self.discover();
+        self.forget_absent_drives();
         // A drive can appear later, such as one that BitLocker had locked.
-        let watcher = engine.clone();
+        let watcher = self.clone();
         let handle = thread::spawn(move || {
             while !watcher.stop.sleep(Duration::from_secs(60)) {
                 watcher.log.catch("looking for drives", || watcher.discover());
             }
         });
-        engine.keep(handle);
-        engine
+        self.keep(handle);
     }
 
     fn keep(&self, worker: JoinHandle<()>) {
         self.workers.lock().unwrap_or_else(PoisonError::into_inner).push(worker);
     }
 
-    /// Stops every worker. Each saves its snapshot if anything changed since the last one.
+    /// Stops for good.
     pub(crate) fn stop(&self) {
-        self.stop.set();
-        let workers = std::mem::take(&mut *self.workers.lock().unwrap_or_else(PoisonError::into_inner));
-        for worker in workers {
-            let _ = worker.join();
-        }
+        // Held to the end, so that no switch starts workers meanwhile.
+        let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+        *running = false;
+        self.end_workers();
         self.log.line("stopped");
+    }
+
+    /// Stops every worker and lets go of its drive. Each saves its snapshot if anything changed since the last one.
+    fn end_workers(&self) {
+        self.stop.set();
+        loop {
+            let workers = std::mem::take(&mut *self.workers.lock().unwrap_or_else(PoisonError::into_inner));
+            if workers.is_empty() {
+                break;
+            }
+            // The one that looks for drives may just have started another.
+            for worker in workers {
+                let _ = worker.join();
+            }
+        }
+        self.slots.write().unwrap_or_else(PoisonError::into_inner).clear();
+        self.log.line("the index is off");
     }
 
     fn slot(&self, letter: char) -> Option<Arc<Slot>> {
@@ -300,7 +346,13 @@ impl Engine {
     /// An engine that serves drives from the trees given, each with its volume's serial number, and follows
     /// nothing: its trees are always up to date.
     pub(crate) fn with_trees(trees: impl IntoIterator<Item = (char, u32, Tree)>) -> Arc<Engine> {
-        let engine = Engine::new(PathBuf::new(), Log::none());
+        Engine::with_accounts(trees, Accounts::none())
+    }
+
+    /// The same, with a switch for each of these accounts.
+    pub(crate) fn with_accounts(trees: impl IntoIterator<Item = (char, u32, Tree)>, accounts: Accounts) -> Arc<Engine> {
+        let mut engine = Engine::new(PathBuf::new(), accounts, Log::none());
+        engine.running = Mutex::new(true);
         for (letter, serial, tree) in trees {
             let slot = Slot::new(letter);
             let stats = tree.stats();

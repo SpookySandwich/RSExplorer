@@ -647,7 +647,7 @@ fn answer_connection(
     stop_event: &Handle,
     stopping: &AtomicBool,
     active: &AtomicUsize,
-    engine: &Engine,
+    engine: &Arc<Engine>,
 ) {
     let mut io = OverlappedPipe {
         pipe: &pipe,
@@ -670,6 +670,14 @@ fn answer_connection(
             Request::Search(search) => {
                 let gone = ClientGone::new(&pipe);
                 engine.search(&search, &mut io, &|| gone.check())
+            }
+            Request::Switch(on) => {
+                let switched = win::client_sid(&pipe).and_then(|user| engine.accounts.switch(&user, on));
+                let answer = switched.map_or_else(|e| Message::Elsewhere(e.to_string()), |()| Message::Switched);
+                let sent = proto::write_message(&mut io, &answer);
+                // Nobody waits for the drives.
+                engine.follow_accounts();
+                sent
             }
         };
         handled += 1;

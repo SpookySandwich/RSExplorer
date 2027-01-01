@@ -84,7 +84,7 @@ Name: "{autoprograms}\{#Name}"; Filename: "{code:ProgramFile}"
 Root: HKCU; Subkey: "Software\{#Name}"; Flags: dontcreatekey uninsdeletekeyifempty
 
 [Run]
-Filename: "{code:ProgramFile}"; Parameters: "--from-setup"; Description: "{cm:StartProgram}"; \
+Filename: "{code:ProgramFile}"; Description: "{cm:StartProgram}"; \
   Flags: postinstall nowait skipifsilent; Check: not IsAdmin
 
 [Messages]
@@ -105,29 +105,23 @@ ko.FinishedLabel=시작 메뉴에서 RSExplorer를 열 수 있습니다. 제거�
 ko.ConfirmUninstall=%1을(를) 제거하시겠습니까?
 
 [CustomMessages]
-en.New=RSExplorer is installed for your Windows account only, so Setup needs no administrator's rights.%n%nAt the end, Windows asks you once to approve the search service, which keeps an index of file names. If you say no, everything still works, searches just take longer.
-zh_CN.New=RSExplorer 只为您的 Windows 帐户安装，不需要管理员权限。%n%n安装快结束时，Windows 会询问一次是否允许安装搜索服务，它为文件名建立索引。如果选择“否”，其他功能不受影响，只是搜索会慢一些。
-zh_TW.New=RSExplorer 只會為您的 Windows 帳戶安裝，不需要系統管理員權限。%n%n安裝快結束時，Windows 會詢問一次是否允許安裝搜尋服務，它會為檔案名稱建立索引。如果選擇 [否]，其他功能不受影響，只是搜尋會慢一些。
-ja.New=RSExplorer は、お使いの Windows アカウントだけにインストールされます。管理者の権限は必要ありません。%n%n最後に、検索サービスを許可するかどうかを Windows が一度だけ確認します。このサービスはファイル名のインデックスを作成します。[いいえ] を選んでも、検索に時間がかかるだけで、ほかの機能はそのまま使えます。
-ko.New=RSExplorer는 사용자의 Windows 계정에만 설치되므로 관리자 권한이 필요하지 않습니다.%n%n설치가 끝날 때쯤 Windows에서 검색 서비스를 허용할지 한 번 묻습니다. 이 서비스는 파일 이름의 색인을 만듭니다. [아니요]를 선택해도 검색이 느려질 뿐 다른 기능은 그대로 작동합니다.
+en.New=RSExplorer is installed for your Windows account only. No administrator approval is needed.%n%nFast search is optional. You can turn it on in RSExplorer Settings.
+zh_CN.New=仅为你的 Windows 帐户安装 RSExplorer，无需管理员权限。%n%n快速搜索是可选功能，可以在“RSExplorer 设置”中开启。
+zh_TW.New=只為您的 Windows 帳戶安裝 RSExplorer，不需要系統管理員權限。%n%n快速搜尋是選用功能，您可以在 [RSExplorer 設定] 中開啟。
+ja.New=RSExplorer はお使いの Windows アカウントにのみインストールされます。管理者の承認は不要です。%n%n高速検索は RSExplorer の設定で必要に応じて有効にできます。
+ko.New=RSExplorer는 현재 Windows 계정에만 설치됩니다. 관리자 승인이 필요하지 않습니다.%n%n빠른 검색은 선택 사항이며 RSExplorer 설정에서 켤 수 있습니다.
 
-en.Again=RSExplorer is here already. Setup puts version %1 in its place, and your settings stay as they are. If RSExplorer is open, Setup closes it first.%n%nIf this version has a newer search service, Windows asks you once to approve it.
-zh_CN.Again=这台电脑上已有 RSExplorer。安装程序会将它换成 %1 版，您的设置保持不变。如果 RSExplorer 正在运行，会先将它关闭。%n%n如果这个版本带有更新的搜索服务，Windows 会询问一次是否允许安装。
-zh_TW.Again=這台電腦上已有 RSExplorer。安裝程式會將它換成 %1 版，您的設定保持不變。如果 RSExplorer 正在執行，會先將它關閉。%n%n如果這個版本附有較新的搜尋服務，Windows 會詢問一次是否允許安裝。
-ja.Again=RSExplorer は既にインストールされています。バージョン %1 に置き換えますが、設定はそのまま残ります。RSExplorer が動作中の場合は、先に終了します。%n%nこのバージョンに新しい検索サービスが含まれている場合は、許可するかどうかを Windows が一度だけ確認します。
-ko.Again=RSExplorer가 이미 설치되어 있습니다. 버전 %1(으)로 바꾸며 설정은 그대로 유지됩니다. RSExplorer가 실행 중이면 먼저 닫습니다.%n%n이 버전에 더 새로운 검색 서비스가 있으면 Windows에서 허용할지 한 번 묻습니다.
+en.Again=Setup will close RSExplorer if it’s running and install version %1. Your settings will stay the same.%n%nIf you use Fast search, Windows may ask you to approve an update to the search service.
+zh_CN.Again=安装程序将关闭正在运行的 RSExplorer 并安装 %1 版，保留你的设置。%n%n如果已开启快速搜索，Windows 可能会请求批准更新搜索服务。
+zh_TW.Again=安裝程式會關閉執行中的 RSExplorer 並安裝 %1 版。您的設定將會保留。%n%n如果您已開啟快速搜尋，Windows 可能會要求您核准更新搜尋服務。
+ja.Again=実行中の RSExplorer を閉じてバージョン %1 をインストールします。現在の設定は保持されます。%n%n高速検索を有効にしている場合、検索サービスの更新に Windows の承認が必要になることがあります。
+ko.Again=실행 중인 RSExplorer를 닫고 버전 %1을(를) 설치합니다. 현재 설정은 유지됩니다.%n%n빠른 검색을 사용 중이면 Windows에서 검색 서비스 업데이트 승인을 요청할 수 있습니다.
 
-en.InstallingService=Installing the search service. Windows may ask you to approve it...
-zh_CN.InstallingService=正在安装搜索服务，Windows 可能会请您确认...
-zh_TW.InstallingService=正在安裝搜尋服務，Windows 可能會請您確認...
-ja.InstallingService=検索サービスをインストールしています。Windows が確認を求めることがあります...
-ko.InstallingService=검색 서비스를 설치하는 중입니다. Windows에서 확인을 요청할 수 있습니다...
-
-en.NoService=The search service is not installed, so searches read the folders and take longer. RSExplorer will ask you again another time.
-zh_CN.NoService=搜索服务没有安装，搜索时会直接读取文件夹，速度慢一些。RSExplorer 以后会再次询问。
-zh_TW.NoService=搜尋服務沒有安裝，搜尋時會直接讀取資料夾，速度較慢。RSExplorer 之後會再次詢問。
-ja.NoService=検索サービスはインストールされていません。検索ではフォルダーを直接読み取るため、時間がかかります。RSExplorer が後でもう一度確認します。
-ko.NoService=검색 서비스가 설치되지 않아 검색할 때 폴더를 직접 읽으므로 시간이 더 걸립니다. RSExplorer에서 나중에 다시 묻습니다.
+en.UpdatingService=Checking for a Fast search update...
+zh_CN.UpdatingService=正在检查快速搜索更新...
+zh_TW.UpdatingService=正在檢查快速搜尋更新...
+ja.UpdatingService=高速検索の更新を確認しています...
+ko.UpdatingService=빠른 검색 업데이트를 확인하는 중...
 
 en.StartProgram=Start RSExplorer
 zh_CN.StartProgram=启动 RSExplorer
@@ -173,11 +167,11 @@ zh_TW.Delete=刪除設定(&D)
 ja.Delete=設定を削除する(&D)
 ko.Delete=설정 삭제(&D)
 
-en.RemovingService=Removing the search service. Windows may ask you to approve it...
-zh_CN.RemovingService=正在删除搜索服务，Windows 可能会请您确认...
-zh_TW.RemovingService=正在移除搜尋服務，Windows 可能會請您確認...
-ja.RemovingService=検索サービスを削除しています。Windows が確認を求めることがあります...
-ko.RemovingService=검색 서비스를 제거하는 중입니다. Windows에서 확인을 요청할 수 있습니다...
+en.RemovingIntegration=Removing Windows integration...
+zh_CN.RemovingIntegration=正在移除 Windows 集成...
+zh_TW.RemovingIntegration=正在移除 Windows 整合...
+ja.RemovingIntegration=Windows との連携を解除しています...
+ko.RemovingIntegration=Windows 통합을 제거하는 중...
 
 en.NotRestored=RSExplorer couldn't bring back your previous file manager, so nothing was removed.%n%nOpen RSExplorer, turn off Default file manager in RSExplorer Settings, and uninstall it again. If RSExplorer doesn't open, install it again first.
 zh_CN.NotRestored=RSExplorer 无法还原以前的文件管理器，因此没有删除任何内容。%n%n请打开 RSExplorer，在“RSExplorer 设置”中关闭“默认文件管理器”，然后再卸载。如果 RSExplorer 打不开，请先重新安装。
@@ -190,11 +184,11 @@ zh_CN.ServiceLeft=搜索服务仍留在这台电脑上
 zh_TW.ServiceLeft=搜尋服務仍留在這台電腦上
 ja.ServiceLeft=検索サービスがこの PC に残っています
 ko.ServiceLeft=검색 서비스가 이 PC에 남아 있습니다
-en.ServiceLeftText=Removing it was not approved, or it failed. The service goes on keeping its index of file names. To remove both, open PowerShell as an administrator and run:%n%n%1
-zh_CN.ServiceLeftText=删除搜索服务没有得到允许，或者删除失败。这个服务会继续保存文件名的索引。要将两者一起删除，请以管理员身份打开 PowerShell 并运行：%n%n%1
-zh_TW.ServiceLeftText=移除搜尋服務未獲允許，或移除失敗。這個服務會繼續保存檔案名稱的索引。若要一併移除，請以系統管理員身分開啟 PowerShell 並執行：%n%n%1
-ja.ServiceLeftText=検索サービスの削除が許可されなかったか、削除に失敗しました。サービスはファイル名のインデックスを保持し続けます。両方を削除するには、PowerShell を管理者として開き、次を実行してください。%n%n%1
-ko.ServiceLeftText=검색 서비스 제거가 허용되지 않았거나 실패했습니다. 이 서비스는 파일 이름의 색인을 계속 보관합니다. 둘 다 제거하려면 PowerShell을 관리자 권한으로 열고 다음을 실행하세요.%n%n%1
+en.ServiceLeftText=To turn off Fast search for this account, reinstall RSExplorer and use Settings. To remove the service and its index for everyone on this PC, run this command in PowerShell as an administrator.%n%n%1
+zh_CN.ServiceLeftText=若只想为当前帐户关闭快速搜索，请重新安装 RSExplorer 并在设置中关闭。若要为这台电脑的所有用户移除服务和索引，请以管理员身份打开 PowerShell 并运行以下命令。%n%n%1
+zh_TW.ServiceLeftText=若只要為目前的帳戶關閉快速搜尋，請重新安裝 RSExplorer 並在設定中關閉。若要為這部電腦的所有使用者移除服務和索引，請以系統管理員身分開啟 PowerShell 並執行下列命令。%n%n%1
+ja.ServiceLeftText=このアカウントだけで高速検索を無効にするには、RSExplorer を再インストールして設定で無効にしてください。この PC のすべてのユーザーからサービスとインデックスを削除するには、管理者として PowerShell で次のコマンドを実行してください。%n%n%1
+ko.ServiceLeftText=이 계정에서만 빠른 검색을 끄려면 RSExplorer를 다시 설치한 후 설정에서 끄세요. 이 PC의 모든 사용자에 대해 서비스와 색인을 제거하려면 관리자 권한으로 PowerShell에서 다음 명령을 실행하세요.%n%n%1
 
 [Code]
 const
@@ -209,7 +203,7 @@ const
 var
   // How RSExplorer was found running: Ran, HadWindows or neither.
   Found: Integer;
-  ServiceIsMissing, ServiceIsLeft, DeleteSettings: Boolean;
+  ServiceIsLeft, DeleteSettings: Boolean;
 
 function IsDefaultFileManager(var Registered: String): Boolean;
 begin
@@ -315,9 +309,6 @@ begin
       About := CustomMessage('New');
     WizardForm.ReadyLabel.Caption := About + #13#10#13#10 + SetupMessage(msgReadyLabel2b);
     WizardForm.ReadyLabel.Height := WizardForm.ReadyLabel.Parent.ClientHeight - WizardForm.ReadyLabel.Top;
-  end else if (CurPageID = wpFinished) and ServiceIsMissing then begin
-    WizardForm.FinishedLabel.Caption := CustomMessage('NoService') + #13#10#13#10 + WizardForm.FinishedLabel.Caption;
-    WizardForm.IncTopDecHeight(WizardForm.RunList, WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel));
   end;
 end;
 
@@ -345,7 +336,7 @@ procedure StartAgain(Parameters: String);
 var
   Error: Integer;
 begin
-  if not Exec(ProgramFile(''), '--from-setup' + Parameters, '', SW_SHOWNORMAL, ewNoWait, Error) then
+  if not Exec(ProgramFile(''), Parameters, '', SW_SHOWNORMAL, ewNoWait, Error) then
     Log('Not started again: ' + SysErrorMessage(Error));
 end;
 
@@ -354,16 +345,17 @@ var
   Registered: String;
 begin
   if CurStep = ssPostInstall then begin
-    WizardForm.StatusLabel.Caption := CustomMessage('InstallingService');
-    WizardForm.FilenameLabel.Caption := '';
-    // An older service goes on when a newer one is refused.
-    ServiceIsMissing := (Step(ProgramFile(''), '--install-service' + Owner(WizardForm.Handle, WizardForm.Visible)) <> 0) and
-      not RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\RSExplorerIndex');
+    // A fresh install never registers an account. RSExplorer checks membership and version before asking to update.
+    if RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\RSExplorerIndex') then begin
+      WizardForm.StatusLabel.Caption := CustomMessage('UpdatingService');
+      WizardForm.FilenameLabel.Caption := '';
+      Step(ProgramFile(''), '--update-service' + Owner(WizardForm.Handle, WizardForm.Visible));
+    end;
 
     // With an administrator's rights it would get them too, and could not answer Win+E.
     if (Found <> 0) and not IsAdmin then begin
       if IsDefaultFileManager(Registered) then
-        StartAgain(' --default-file-manager');
+        StartAgain('--default-file-manager');
       // Otherwise the last page asks.
       if WizardSilent and ((Found and HadWindows) <> 0) then
         StartAgain('');
@@ -398,7 +390,7 @@ begin
     end;
     usUninstall: begin
       if FileExists(Tool) or IsDefaultFileManager(Registered) then begin
-        UninstallProgressForm.StatusLabel.Caption := CustomMessage('RemovingService');
+        UninstallProgressForm.StatusLabel.Caption := CustomMessage('RemovingIntegration');
         case Step(Tool, '--uninstall --quiet' + Owner(UninstallProgressForm.Handle, UninstallProgressForm.Visible)) of
           Failed: begin
             if not UninstallSilent then

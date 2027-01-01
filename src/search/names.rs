@@ -15,13 +15,16 @@ use std::{path::Path, sync::atomic::AtomicBool, time::SystemTime};
 /// The index that a search asks. The tests have some of their own.
 pub(super) type Names = dyn Source + Sync;
 
-/// The index of this PC. A comparison build can be given a made-up one.
-pub(super) fn index() -> Index {
+/// With the switch off the pipe is left alone, even if another account is using the service.
+pub(super) fn index() -> Option<Index> {
+    if !crate::shell::search_service::enabled() {
+        return None;
+    }
     #[cfg(feature = "comparison")]
     if let Ok(pipe) = std::env::var("RSEXPLORER_COMPARE_INDEX") {
-        return Index::at(&pipe);
+        return Some(Index::at(&pipe));
     }
-    Index::default()
+    Some(Index::default())
 }
 
 /// What the index is asked for: all that a search may find, and as little else as the index can tell apart.

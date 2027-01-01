@@ -104,17 +104,18 @@ function Get-State {
 }
 
 # What the program asks the service, over the same pipe.
-function Get-Index {
+function Send-Index([string] $Request) {
     $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', 'ProtectedPrefix\Administrators\rsexplorer-index-v1', 'InOut', 'None', 'Identification')
     try {
         $pipe.Connect(15000)
-        $request = [Text.Encoding]::UTF8.GetBytes('"status"')
-        $pipe.Write([BitConverter]::GetBytes([uint32]$request.Length)); $pipe.Write($request); $pipe.Flush()
+        $bytes = [Text.Encoding]::UTF8.GetBytes($Request)
+        $pipe.Write([BitConverter]::GetBytes([uint32]$bytes.Length)); $pipe.Write($bytes); $pipe.Flush()
         $head = [byte[]]::new(5); $pipe.ReadExactly($head, 0, 5)
         $answer = [byte[]]::new([BitConverter]::ToUInt32($head, 0) - 1); $pipe.ReadExactly($answer, 0, $answer.Length)
-        ([Text.Encoding]::UTF8.GetString($answer) | ConvertFrom-Json).status
+        [Text.Encoding]::UTF8.GetString($answer) | ConvertFrom-Json
     } finally { $pipe.Dispose() }
 }
+function Get-Index { (Send-Index '"status"').status }
 
 function Test-Installed([string] $Files) {
     foreach ($file in Get-ChildItem -LiteralPath $Files -File -Recurse | Where-Object Name -notin $only) {
@@ -220,11 +221,11 @@ Set-ItemProperty $verb.PSPath '(default)' '"%SystemRoot%\explorer.exe" "%1"' -Ty
 $before = @(Get-State)
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
-Part 'A first installation, without rights and with the service refused' {
+Part 'A first installation needs no administrator approval and leaves Fast search off' {
     Check 'the exit code is 0' (($code = Invoke-Setup $olderSetup) -eq 0) $code
     Get-Log
     Test-Installed $older
-    Check 'Windows was asked about the service, and refused' ((Get-Content $log -Raw) -match '--install-service: [1-9]') (Get-Content $log | Select-String 'install-service')
+    Check 'setup does nothing about the service' ((Get-Content $log -Raw) -notmatch '-service')
     Check 'there is no service' (!(Get-Service RSExplorerIndex -ErrorAction Ignore))
     Check 'RSExplorer is not the default file manager' (!(Test-Path $registration))
     Check 'and does not run' (!(Get-Program))
@@ -235,6 +236,10 @@ Part 'RSExplorer starts and becomes the default file manager' {
     $window = Wait-For 'the window' { Get-Browser | Select-Object -First 1 }
     Start-Sleep 2
     [Screen]::Picture($window.Handle, "$Pictures/rsexplorer-welcome.png")
+    # The runner automatically declines elevation. Only an explicit click should attempt installation.
+    Invoke-Control $window.Handle 'Turn on the service'
+    Start-Sleep 1
+    Check 'declining Fast search leaves the service absent' (!(Get-Service RSExplorerIndex -ErrorAction Ignore))
     Invoke-Control $window.Handle 'Default file manager'
     $dialog = Wait-For 'its question' { [Screen]::Windows() | Where-Object { $_.Class -eq '#32770' -and $_.Process -eq $window.Process } | Select-Object -First 1 }
     [Screen]::Answer($dialog.Handle, 6)
@@ -356,6 +361,7 @@ Part 'A newer service is refused' {
     Check 'an older service is there' ((Get-Index).version -like '0.0.*') (Get-Index).version
     Check 'setup still ends with 0' (($code = Invoke-Setup $setup) -eq 0) $code
     Get-Log
+    Check 'setup asked for the update' ((Get-Content $log -Raw) -match '--update-service: \d+')
     Check 'and the older service goes on' ((Get-Service RSExplorerIndex).Status -eq 'Running' -and (Get-Hash $service) -eq (Get-Hash "$older/rsexplorer-index.exe"))
 }
 
@@ -400,11 +406,19 @@ Part 'The newer service is approved' {
     $drive = Wait-For 'the index of a drive' { (Get-Index).drives | Where-Object { $_.state -eq 'ready' -and $_.files -gt 0 } | Select-Object -First 1 } 180
     Check 'and has read a drive' $true
     Write-Host "    drive $($drive.drive): $($drive.files) files"
+    [void](Send-Index '{"switch":false}')
+    [void](Wait-For 'the end of the index' { !(Get-Index).drives })
+    Check 'switched off, it keeps no index' $true
+    Restart-Service RSExplorerIndex
+    Check 'nor when it starts again' (!(Get-Index).drives)
+    [void](Send-Index '{"switch":true}')
+    [void](Wait-For 'the index again' { (Get-Index).drives | Where-Object { $_.state -eq 'ready' -and $_.files -gt 0 } } 180)
+    Check 'and switched on, it has one again' $true
     Check 'RSExplorer was not started with an administrator''s rights' (!(Get-Program))
     $process = (Get-CimInstance Win32_Service -Filter "Name='RSExplorerIndex'").ProcessId
     Check 'the same version again ends with 0' (($code = Invoke-Setup $setup) -eq 0) $code
-    Check 'Windows was not asked' ((Get-Content $log -Raw) -match '--install-service: 0')
-    Check 'and left the service alone' ((Get-CimInstance Win32_Service -Filter "Name='RSExplorerIndex'").ProcessId -eq $process)
+    Check 'Windows was not asked' ((Get-Content $log -Raw) -match '--update-service: 0')
+    Check 'and leaves the service alone' ((Get-CimInstance Win32_Service -Filter "Name='RSExplorerIndex'").ProcessId -eq $process)
 }
 
 Part 'Uninstalling everything, silently' {

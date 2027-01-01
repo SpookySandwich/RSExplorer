@@ -58,11 +58,11 @@ mod volume;
 
 #[cfg(feature = "service")]
 pub use cli::run;
-pub use client::{Answer, Folders, Index, Source, install, installed, uninstall};
+pub use client::{Answer, Folders, Index, Registration, Source, install, registration, uninstall};
 pub use proto::{DriveState, DriveStatus, Hit, Status};
 pub use wanted::Test;
 
-/// The version of this crate. The program installs its service again when another version runs.
+/// The version of this crate. Setup updates a service that is older.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Removes a file or folder that a test made, with everything in it, if it is there. A test calls this before it

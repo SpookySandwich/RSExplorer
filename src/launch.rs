@@ -73,7 +73,7 @@ fn setup(first: &str, rest: &[OsString]) -> Option<Step> {
         ("--close", [folder]) if Path::new(folder).is_absolute() => {
             Some(Step::Close(folder.into()))
         }
-        ("--install-service", rest) => window(rest).map(Step::InstallService),
+        ("--update-service", rest) => window(rest).map(Step::UpdateService),
         ("--uninstall", [quiet, rest @ ..]) if quiet == "--quiet" => {
             window(rest).map(Step::Uninstall)
         }
@@ -117,7 +117,7 @@ pub(crate) fn parse(args: impl Iterator<Item = OsString>) -> io::Result<Action> 
         Some("--default-file-manager") if activate && args.peek().is_none() => {
             return Ok(Action::DefaultManager);
         }
-        Some(step @ ("--close" | "--install-service" | "--uninstall")) if activate => {
+        Some(step @ ("--close" | "--update-service" | "--uninstall")) if activate => {
             let rest: Vec<_> = args.collect();
             return setup(step, &rest).map(Action::Setup).ok_or_else(invalid);
         }
@@ -292,8 +292,8 @@ mod tests {
             Action::Setup(Step::Close(folder.into()))
         );
         assert_eq!(
-            launch(&["--install-service", "66052"]),
-            Action::Setup(Step::InstallService(Some(66052)))
+            launch(&["--update-service", "66052"]),
+            Action::Setup(Step::UpdateService(Some(66052)))
         );
         assert_eq!(
             launch(&["--uninstall", "--quiet"]),
@@ -307,10 +307,10 @@ mod tests {
             &["--close"][..],
             &["--close", "RSExplorer"],
             &["--close", folder, folder],
-            &["--install-service", "a window"],
+            &["--update-service", "a window"],
             &["--uninstall", "quiet"],
             &["--uninstall", "--quiet", "1", "2"],
-            &["--shell-open", "--install-service"],
+            &["--shell-open", "--update-service"],
         ] {
             let args = wrong.iter().map(OsString::from);
             assert!(parse(args).is_err(), "{wrong:?}");

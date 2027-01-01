@@ -29,6 +29,8 @@ pub(crate) enum Request {
     /// The service's version and the state of each drive.
     Status,
     Search(SearchRequest),
+    /// Switches the index on or off for the account that asks.
+    Switch(bool),
 }
 
 /// Asks for the names in or below one folder that may match.
@@ -74,6 +76,8 @@ pub(crate) enum Message {
         /// How many.
         count: u64,
     },
+    /// The account's switch is as it asked, and stays so when Windows restarts.
+    Switched,
 }
 
 /// The service's version and the state of each drive.

@@ -1,25 +1,69 @@
-//! The service control manager.
+//! What the service's registry key says of its accounts and its version. Both the client and the service read it.
 
-use super::wide;
-use windows::Win32::System::Services::{
-    CloseServiceHandle, OpenSCManagerW, OpenServiceW, SC_MANAGER_CONNECT, SERVICE_QUERY_STATUS,
-};
-use windows::core::PCWSTR;
+#![forbid(unsafe_code)]
 
-/// Whether a service called `name` is registered with Windows, running or not.
-pub(crate) fn service_exists(name: &str) -> bool {
-    // SAFETY: both handles are closed here, once each, after their last use; the service's name ends in a NUL, and the
-    // temporary that holds it lives until `OpenServiceW` has returned.
-    unsafe {
-        let Ok(manager) = OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_CONNECT) else {
-            return false;
-        };
-        let service = OpenServiceW(manager, PCWSTR(wide(name).as_ptr()), SERVICE_QUERY_STATUS);
-        // A close that fails leaves nothing to undo, as the answer is known by then.
-        if let Ok(service) = service {
-            let _ = CloseServiceHandle(service);
-        }
-        let _ = CloseServiceHandle(manager);
-        service.is_ok()
+use super::os_error;
+use crate::names;
+use std::io;
+use windows_registry::{LOCAL_MACHINE, Type, Value};
+
+/// A value of the service's key. `None` when the value or the key isn't there.
+///
+/// # Errors
+///
+/// When Windows refuses access.
+fn value(name: &str) -> io::Result<Option<Value>> {
+    match LOCAL_MACHINE
+        .open(names::PARAMETERS)
+        .and_then(|key| key.get_value(name))
+        .map_err(os_error)
+    {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        other => other.map(Some),
     }
+}
+
+/// A list of accounts, empty when there is none.
+///
+/// # Errors
+///
+/// When Windows refuses access or the list is corrupt.
+fn accounts(name: &str) -> io::Result<Vec<String>> {
+    match value(name)? {
+        None => Ok(Vec::new()),
+        Some(value) if value.ty() == Type::MultiString => Ok(value
+            .as_wide()
+            .split(|&unit| unit == 0)
+            .filter(|sid| !sid.is_empty())
+            .map(String::from_utf16_lossy)
+            .collect()),
+        Some(_) => Err(io::ErrorKind::InvalidData.into()),
+    }
+}
+
+/// The accounts the service was approved for.
+///
+/// # Errors
+///
+/// As `accounts`.
+pub(crate) fn allowed_users() -> io::Result<Vec<String>> {
+    accounts(names::ALLOWED_USERS)
+}
+
+/// Those that have switched the index off.
+///
+/// # Errors
+///
+/// As `accounts`.
+pub(crate) fn switched_off() -> io::Result<Vec<String>> {
+    accounts(names::SWITCHED_OFF)
+}
+
+/// The version of the installed service, empty for one that didn't record it.
+///
+/// # Errors
+///
+/// When Windows refuses access or the value isn't text.
+pub(crate) fn installed_version() -> io::Result<String> {
+    value(names::INSTALLED_VERSION)?.map_or_else(|| Ok(String::new()), |value| value.try_into().map_err(os_error))
 }
