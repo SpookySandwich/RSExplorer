@@ -21,15 +21,16 @@ const MAX_TABS: usize = 64;
 const MAX_PATH_UNITS: usize = 32_767;
 const MAX_BYTES: u64 = 16 * 1024 * 1024;
 
-use crate::splitter::Pane;
 pub(crate) use crate::splitter::Side;
+use crate::{listing::Location, splitter::Pane};
 
-/// View preferences are local to RSExplorer. Explorer flags supply initial values only.
+/// View preferences are local to RSExplorer. The places are shown as in Explorer until the user chooses
+/// otherwise here. For the rest, Explorer flags supply initial values only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct TreeOptions {
-    pub this_pc: bool,
-    pub network: bool,
-    pub libraries: bool,
+    this_pc: Option<bool>,
+    network: Option<bool>,
+    libraries: Option<bool>,
     pub all: bool,
     pub expand: bool,
 }
@@ -37,9 +38,9 @@ pub(crate) struct TreeOptions {
 impl Default for TreeOptions {
     fn default() -> Self {
         Self {
-            this_pc: true,
-            network: true,
-            libraries: false,
+            this_pc: None,
+            network: None,
+            libraries: None,
             all: crate::listing::explorer_flag("NavPaneShowAllFolders"),
             expand: crate::listing::expand_to_current_folder(),
         }
@@ -56,22 +57,71 @@ pub(crate) enum TreeOption {
 }
 
 impl TreeOptions {
-    pub(crate) fn value(&mut self, option: TreeOption) -> &mut bool {
+    const PLACES: [(&'static str, TreeOption); 3] = [
+        ("pane_pc", TreeOption::ThisPc),
+        ("pane_network", TreeOption::Network),
+        ("pane_libraries", TreeOption::Libraries),
+    ];
+
+    /// The place an option is about, and the user's choice for it.
+    fn place(&mut self, option: TreeOption) -> Option<(&'static str, &mut Option<bool>)> {
+        use crate::{listing, places_tree::THIS_PC_PLACE};
         match option {
-            TreeOption::ThisPc => &mut self.this_pc,
-            TreeOption::Network => &mut self.network,
-            TreeOption::Libraries => &mut self.libraries,
-            TreeOption::All => &mut self.all,
-            TreeOption::Expand => &mut self.expand,
+            TreeOption::ThisPc => Some((THIS_PC_PLACE, &mut self.this_pc)),
+            TreeOption::Network => Some((listing::NETWORK_PLACE, &mut self.network)),
+            TreeOption::Libraries => Some((listing::sources::LIBRARIES, &mut self.libraries)),
+            TreeOption::All | TreeOption::Expand => None,
         }
     }
-    const KEYS: [(&'static str, TreeOption); 5] = [
-        ("tree_pc", TreeOption::ThisPc),
-        ("tree_network", TreeOption::Network),
-        ("tree_libraries", TreeOption::Libraries),
-        ("tree_all", TreeOption::All),
-        ("tree_expand", TreeOption::Expand),
-    ];
+
+    pub(crate) fn shows(mut self, option: TreeOption, locations: &[Location]) -> bool {
+        match option {
+            TreeOption::All => self.all,
+            TreeOption::Expand => self.expand,
+            _ => self.place(option).is_some_and(|(place, choice)| {
+                choice.unwrap_or_else(|| crate::listing::in_pane(place, locations))
+            }),
+        }
+    }
+
+    pub(crate) fn toggle(&mut self, option: TreeOption, locations: &[Location]) {
+        let on = !self.shows(option, locations);
+        match option {
+            TreeOption::All => self.all = on,
+            TreeOption::Expand => self.expand = on,
+            _ => {
+                if let Some((place, choice)) = self.place(option) {
+                    *choice = (on != crate::listing::in_pane(place, locations)).then_some(on);
+                }
+            }
+        }
+    }
+
+    fn decode(&mut self, key: &str, value: bool) {
+        match (key, value) {
+            ("tree_all", value) => self.all = value,
+            ("tree_expand", value) => self.expand = value,
+            // Up to 0.1.1 these were written whether the user had chosen them or not.
+            ("tree_pc", false) => self.this_pc = Some(false),
+            ("tree_network", false) => self.network = Some(false),
+            ("tree_libraries", true) => self.libraries = Some(true),
+            _ => {
+                let place = Self::PLACES.into_iter().find(|(name, _)| *name == key);
+                if let Some((_, choice)) = place.and_then(|(_, option)| self.place(option)) {
+                    *choice = Some(value);
+                }
+            }
+        }
+    }
+
+    fn append(mut self, data: &mut String) {
+        let _ = writeln!(data, "tree_all={}\ntree_expand={}", self.all, self.expand);
+        for (name, option) in Self::PLACES {
+            if let Some((_, Some(choice))) = self.place(option) {
+                let _ = writeln!(data, "{name}={choice}");
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -117,11 +167,8 @@ impl Layout {
     }
 
     fn decode_value(&mut self, key: &str, value: &str) {
-        if let Some((_, option)) = TreeOptions::KEYS.into_iter().find(|(name, _)| *name == key) {
-            if let Ok(value) = value.parse() {
-                *self.tree.value(option) = value;
-            }
-            return;
+        if let Ok(value) = value.parse() {
+            self.tree.decode(key, value);
         }
         let width = || {
             value
@@ -164,10 +211,7 @@ impl Layout {
     }
 
     fn append(&self, data: &mut String) {
-        for (name, option) in TreeOptions::KEYS {
-            let mut tree = self.tree;
-            let _ = writeln!(data, "{name}={}", tree.value(option));
-        }
+        self.tree.append(data);
         let side = match self.side {
             Side::Closed => "closed",
             Side::Details => "details",
@@ -631,7 +675,9 @@ fn decode(text: &str) -> io::Result<Preferences> {
             ("results", data) => {
                 preferences.results.decode_line(data);
             }
-            ("tab", value) if tabs.len() < MAX_TABS => tabs.push(decode_path(value)),
+            ("tab", value) if tabs.len() < MAX_TABS => {
+                tabs.push(decode_path(value).filter(|tab| crate::listing::exists(tab)))
+            }
             _ => preferences.layout.decode_value(key, value),
         }
     }

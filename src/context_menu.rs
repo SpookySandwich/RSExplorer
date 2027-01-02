@@ -1358,7 +1358,6 @@ fn place_items(app: &RSExplorer, place: &Place) -> Vec<Item> {
         ..
     } = place
     else {
-        let mut options = app.layout.tree;
         for (label, option) in [
             (tr(Text::ShowThisPc), TreeOption::ThisPc),
             (tr(Text::ShowNetwork), TreeOption::Network),
@@ -1371,7 +1370,10 @@ fn place_items(app: &RSExplorer, place: &Place) -> Vec<Item> {
                 label,
                 "",
                 RowAction::Place(PlaceAction::Toggle(option)),
-                (*options.value(option)).then_some(Icon::Check),
+                app.layout
+                    .tree
+                    .shows(option, &app.locations)
+                    .then_some(Icon::Check),
             );
         }
         return items;
@@ -1634,8 +1636,7 @@ fn place_action(
     cx: &mut Context<RSExplorer>,
 ) {
     if let PlaceAction::Toggle(option) = action {
-        let field = app.layout.tree.value(option);
-        *field = !*field;
+        app.layout.tree.toggle(option, &app.locations);
         cx.notify();
         return;
     }

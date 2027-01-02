@@ -19,7 +19,7 @@ use std::{
 /// first one, so it follows the first picture of a window, unless that shows Home.
 struct Reading {
     quick: Arc<QuickAccess>,
-    started: Option<std::io::Result<oneshot::Receiver<Vec<Location>>>>,
+    started: Option<std::io::Result<oneshot::Receiver<Option<Vec<Location>>>>>,
 }
 
 impl Reading {
@@ -36,12 +36,14 @@ impl Reading {
         reading
     }
 
-    fn start(quick: &Arc<QuickAccess>) -> std::io::Result<oneshot::Receiver<Vec<Location>>> {
+    fn start(
+        quick: &Arc<QuickAccess>,
+    ) -> std::io::Result<oneshot::Receiver<Option<Vec<Location>>>> {
         let read = quick.clone();
         start_worker("rsexplorer-locations", move || {
-            let places = listing::locations(&read);
+            let places = listing::locations(&read)?;
             places_cache::save(&places, listing::explorer_shows_hidden());
-            places
+            Some(places)
         })
     }
 }
@@ -242,7 +244,7 @@ impl Catalog {
                 .started
                 .unwrap_or_else(|| Reading::start(&reading.quick));
             let result = match started {
-                Ok(places) => places.await.ok(),
+                Ok(places) => places.await.ok().flatten(),
                 Err(_) => None,
             };
             let applied = this.update(cx, |state, cx| {

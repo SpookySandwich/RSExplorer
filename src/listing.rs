@@ -16,7 +16,8 @@ pub(crate) mod types;
 pub(crate) mod zip;
 pub(crate) use places::{
     CONTROL_PANEL, DESKTOP_PLACE, GALLERY_PLACE, HOME_PLACE, LINUX_PLACE, NETWORK_PLACE,
-    RECYCLE_PLACE, namespace_name, namespace_path, on_device, shell_namespace, shown_by_windows,
+    RECYCLE_PLACE, exists, namespace_name, namespace_path, on_device, shell_namespace,
+    shown_by_windows, start_place,
 };
 pub(crate) use sources::{Fields, OwnField, Source};
 use std::borrow::Cow;
@@ -319,7 +320,7 @@ pub enum Section {
     Lead,
     /// A Quick Access row; `pinned` draws the thumbtack Explorer shows on its pins.
     QuickAccess { pinned: bool },
-    /// A synced folder such as OneDrive, which opens the tree section.
+    /// A place of the tree section: a synced folder such as OneDrive, This PC, Network or Linux.
     Tree,
     /// A drive, which This PC owns.
     Drive,
@@ -1095,32 +1096,24 @@ impl PartialEq for NaturalName {
 
 impl Eq for NaturalName {}
 
-/// These two namespaces and the system drive mask are immediately
-/// available even before Quick access returns on the first launch.
-fn leading_locations() -> Vec<Location> {
-    [
-        (tr(Text::Home), HOME_PLACE),
-        (tr(Text::Gallery), GALLERY_PLACE),
-    ]
-    .into_iter()
-    .map(|(label, place)| Location {
-        label: label.to_owned(),
-        path: PathBuf::from(place),
-        section: Section::Lead,
-    })
-    .collect()
-}
-
+/// What the pane can show at once, before the Shell has answered on the first launch.
 pub(crate) fn initial_locations() -> Vec<Location> {
-    let mut locations = leading_locations();
+    let mut locations = vec![Location {
+        label: tr(Text::ThisPc).to_owned(),
+        path: crate::places_tree::THIS_PC_PLACE.into(),
+        section: Section::Tree,
+    }];
     append_drives(&mut locations);
     locations
 }
 
 /// The pane can provide standard locations if Windows has no Quick access
 /// rows. Never insert these fallback locations in the shared Shell result.
-pub(crate) fn locations(quick: &crate::shell::home::QuickAccess) -> Vec<Location> {
-    let mut locations = leading_locations();
+/// None if the Shell does not answer, and then the pane stays as it is.
+pub(crate) fn locations(quick: &crate::shell::home::QuickAccess) -> Option<Vec<Location>> {
+    let (mut locations, tree): (Vec<_>, Vec<_>) = added::places()?
+        .into_iter()
+        .partition(|place| place.section == Section::Lead);
     let mut pins = quick
         .read()
         .iter()
@@ -1154,10 +1147,16 @@ pub(crate) fn locations(quick: &crate::shell::home::QuickAccess) -> Vec<Location
         .collect();
     }
     locations.extend(pins);
-    // Explorer's tree section opens with these.
-    locations.extend(added::synced());
+    locations.extend(tree);
     append_drives(&mut locations);
+    Some(locations)
+}
+
+/// Whether Explorer has one of its own places in the pane.
+pub(crate) fn in_pane(place: &str, locations: &[Location]) -> bool {
     locations
+        .iter()
+        .any(|location| location.path == Path::new(place))
 }
 
 /// The roots of all drives, removable and network ones too, without asking whether they are there.
@@ -1177,13 +1176,6 @@ fn append_drives(locations: &mut Vec<Location>) {
             section: Section::Drive,
         });
     }
-}
-
-/// Whether Explorer shows its Linux node under the tree. Every Windows has a `wsl.exe`, which only
-/// offers to install the rest. The answer cannot change while the app runs.
-pub(crate) fn linux_available() -> bool {
-    static AVAILABLE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(added::linux);
-    *AVAILABLE
 }
 
 /// The name Explorer shows for a folder, which a sync provider can register as something

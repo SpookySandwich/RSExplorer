@@ -6,7 +6,7 @@ use crate::{
     listing::{self, Location, Section, Subfolder, roots::Root},
     network,
     page::shell,
-    prefs::TreeOptions,
+    prefs::{TreeOption, TreeOptions},
     tree_view,
 };
 use gpui::{Context, SharedString};
@@ -299,7 +299,8 @@ impl PlacesTree {
             self.options = options;
             self.dirty = true;
         }
-        if (options.all || options.libraries) && self.extra.is_none() && !self.reading_roots {
+        let libraries = options.all || options.shows(TreeOption::Libraries, locations);
+        if libraries && self.extra.is_none() && !self.reading_roots {
             self.reading_roots = true;
             let task = shell::shell_worker(|| Ok(ExtraRoots::read()));
             cx.spawn(async move |this, cx| {
@@ -327,7 +328,12 @@ impl PlacesTree {
         let reveal = self.revealing.then(|| self.follow_path()).flatten();
         let mut rows = Vec::new();
         let locations = self.locations.clone();
-        for location in locations.iter().filter(|l| l.section != Section::Drive) {
+        // The places that are not folders have rows of their own below.
+        for location in locations.iter().filter(|l| match l.section {
+            Section::Lead | Section::QuickAccess { .. } => true,
+            Section::Tree => l.path.is_absolute(),
+            Section::Drive => false,
+        }) {
             let kind = match location.section {
                 Section::Lead => Kind::Lead,
                 Section::QuickAccess { .. } => Kind::Pin,
@@ -354,7 +360,7 @@ impl PlacesTree {
                 self.append(&mut rows, path, &label, Kind::Root, Section::Tree, 0);
             }
         }
-        if options.this_pc {
+        if options.shows(TreeOption::ThisPc, &locations) {
             let path = Path::new(THIS_PC_PLACE);
             let open = self.open.has(path, path);
             let drives = locations.iter().filter(|l| l.section == Section::Drive);
@@ -392,7 +398,7 @@ impl PlacesTree {
                 }
             }
         }
-        if (options.libraries || options.all)
+        if libraries
             && let Some(libraries) = self
                 .extra
                 .as_ref()
@@ -407,7 +413,7 @@ impl PlacesTree {
                 0,
             );
         }
-        if options.network {
+        if options.shows(TreeOption::Network, &locations) {
             self.append(
                 &mut rows,
                 Path::new(listing::NETWORK_PLACE),
@@ -427,7 +433,7 @@ impl PlacesTree {
                 0,
             );
         }
-        if listing::linux_available() {
+        if listing::in_pane(listing::LINUX_PLACE, &locations) {
             self.append(
                 &mut rows,
                 Path::new(listing::LINUX_PLACE),
@@ -504,7 +510,10 @@ impl PlacesTree {
                 .locations
                 .iter()
                 .filter(|loc| match loc.section {
-                    Section::Drive => self.options.this_pc && self.root.is_none(),
+                    Section::Drive => {
+                        self.options.shows(TreeOption::ThisPc, &self.locations)
+                            && self.root.is_none()
+                    }
                     Section::Tree => self.root.as_ref() == Some(&loc.path),
                     _ => false,
                 })

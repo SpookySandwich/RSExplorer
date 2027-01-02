@@ -23,8 +23,8 @@ fn start_folder(launch_to: Option<u32>) -> PathBuf {
     match launch_to {
         Some(1) => crate::places_tree::THIS_PC_PLACE.into(),
         Some(3) => listing::known_folder(&windows::Win32::UI::Shell::FOLDERID_Downloads)
-            .unwrap_or_else(|| listing::HOME_PLACE.into()),
-        _ => listing::HOME_PLACE.into(),
+            .unwrap_or_else(|| listing::start_place().into()),
+        _ => listing::start_place().into(),
     }
 }
 
@@ -130,7 +130,7 @@ pub(crate) fn parse(args: impl Iterator<Item = OsString>) -> io::Result<Action> 
             return setup(step, &rest).map(Action::Setup).ok_or_else(invalid);
         }
         Some("--home") if args.peek().is_none() => {
-            return browse(Some(listing::HOME_PLACE.into()), None);
+            return browse(Some(listing::start_place().into()), None);
         }
         Some("--win-e") if args.peek().is_none() => {
             return browse(Some(explorer_start()), None);

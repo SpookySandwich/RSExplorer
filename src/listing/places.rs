@@ -69,6 +69,30 @@ const PLACES: &[Place] = &[
     },
 ];
 
+impl Place {
+    /// Every Windows has the places that it gives a name. Home, Gallery and Linux go by their class,
+    /// which older versions do not have.
+    fn exists(&self) -> bool {
+        self.shell
+            .strip_prefix("shell:::")
+            .is_none_or(super::added::known)
+    }
+}
+
+/// Whether this Windows has a place. Anything that is not one of them is not for this to say.
+pub(crate) fn exists(path: &Path) -> bool {
+    place(path).is_none_or(Place::exists)
+}
+
+/// Where a window opens that is not told where.
+pub(crate) fn start_place() -> &'static str {
+    if exists(Path::new(HOME_PLACE)) {
+        HOME_PLACE
+    } else {
+        THIS_PC_PLACE
+    }
+}
+
 fn place(path: &Path) -> Option<&'static Place> {
     if path.is_absolute() {
         return None;
@@ -116,13 +140,13 @@ pub(crate) fn namespace_path(input: &str) -> Option<&'static str> {
         .filter(|prefix| prefix.eq_ignore_ascii_case("shell:"))
         .map_or(input, |_| &input[6..]);
     PLACES.iter().find_map(|place| {
-        (name.eq_ignore_ascii_case(place.path)
+        let named = name.eq_ignore_ascii_case(place.path)
             || name.eq_ignore_ascii_case(tr(place.label))
             || name.eq_ignore_ascii_case(&place.shell[6..])
             || place
                 .aliases
                 .iter()
-                .any(|alias| name.eq_ignore_ascii_case(alias)))
-        .then_some(place.path)
+                .any(|alias| name.eq_ignore_ascii_case(alias));
+        (named && place.exists()).then_some(place.path)
     })
 }

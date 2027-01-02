@@ -11,7 +11,7 @@ use crate::cache;
 use crate::listing::{Location, Section};
 
 const FILE: &str = "places.txt";
-const VERSION: &str = "1";
+const VERSION: &str = "2";
 /// Bounds what a malformed file can make the pane build.
 const MAX_PLACES: usize = 512;
 

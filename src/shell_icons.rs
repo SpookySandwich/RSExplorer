@@ -613,7 +613,6 @@ impl FirstIcons {
         places: Arc<Vec<crate::listing::Location>>,
     ) -> oneshot::Receiver<Self> {
         use crate::listing::{self, Section};
-        use std::path::Path;
 
         let (send, receive) = oneshot::channel();
         let _ = thread::Builder::new()
@@ -627,12 +626,6 @@ impl FirstIcons {
                     IconKey::document(size),
                     IconKey::resource(&opener, size),
                 ];
-                for place in [crate::places_tree::THIS_PC_PLACE, listing::NETWORK_PLACE] {
-                    keys.push(IconKey::destination(Path::new(place), size));
-                }
-                if listing::linux_available() {
-                    keys.push(IconKey::destination(Path::new(listing::LINUX_PLACE), size));
-                }
                 for entry in places.iter() {
                     if keys.len() == BATCH_LIMIT || send.is_canceled() {
                         break;

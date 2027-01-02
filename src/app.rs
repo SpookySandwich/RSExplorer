@@ -513,7 +513,7 @@ impl RSExplorer {
         size: Option<PaneSize>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let initial = initial.unwrap_or_else(|| listing::HOME_PLACE.into());
+        let initial = initial.unwrap_or_else(|| listing::start_place().into());
         let home = std::env::var_os("USERPROFILE")
             .map(PathBuf::from)
             .filter(|path| path.is_absolute())

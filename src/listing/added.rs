@@ -1,75 +1,73 @@
-//! What programs add to the navigation pane: synced folders, and Linux. Each is registered on the
-//! desktop and pinned to the pane. A program that was removed can leave its folder or a part of its
-//! registration behind, and neither puts anything in Explorer's pane.
-use super::{Location, Section, known_folder, shell_name};
-use crate::shell::registered_text;
-use std::{
-    collections::BTreeSet,
-    path::{Path, PathBuf},
+//! The places in Explorer's navigation pane besides Quick access and the drives. Windows and programs put
+//! them there, users take them out, and the Shell says of each whether it is in.
+use super::{
+    GALLERY_PLACE, HOME_PLACE, Location, Section, namespace_name, namespace_path,
+    sources::LIBRARIES,
 };
-use windows::core::GUID;
-use winreg::{HKCR, HKCU, HKLM, RegKey};
+use crate::shell::{
+    folder::{DesktopItem, desktop_items},
+    properties::key,
+};
+use std::{
+    path::{Path, PathBuf},
+    sync::{LazyLock, atomic::AtomicBool},
+};
+use windows::{
+    Win32::{
+        Foundation::PROPERTYKEY,
+        UI::Shell::{SHCONTF_FOLDERS, SHCONTF_NAVIGATION_ENUM},
+    },
+    core::w,
+};
+use winreg::HKCR;
 
-const DESKTOP: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace";
-const LINUX: &str = "{B2B4A4D1-2754-4140-A2EB-9A76D9D7CDC6}";
-
-/// Everything that is registered on the desktop, for all users and for this one.
-fn registered() -> BTreeSet<String> {
-    [HKLM, HKCU]
-        .iter()
-        .filter_map(|root| root.open_subkey(DESKTOP).ok())
-        .flat_map(|key| key.enum_keys().flatten().collect::<Vec<_>>())
-        .map(|id| id.to_ascii_uppercase())
-        .collect()
+/// Whether Windows knows a place at all, in the pane or not.
+pub(super) fn known(id: &str) -> bool {
+    HKCR.open_subkey(format!(r"CLSID\{id}")).is_ok()
 }
 
-/// The registration of a place, if it is pinned to the pane. Users can unpin one there as well.
-fn pinned(id: &str) -> Option<RegKey> {
-    let key = HKCR.open_subkey(format!(r"CLSID\{id}")).ok()?;
-    let pin = key.get_value::<u32, _>("System.IsPinnedToNameSpaceTree");
-    pin.is_ok_and(|pin| pin != 0).then_some(key)
+/// All of them, in the order of the pane. None if the Shell does not answer. Belongs on a worker.
+pub(super) fn places() -> Option<Vec<Location>> {
+    static PINNED: LazyLock<Option<PROPERTYKEY>> =
+        LazyLock::new(|| key(w!("System.IsPinnedToNameSpaceTree")));
+    let flags = SHCONTF_FOLDERS.0 | SHCONTF_NAVIGATION_ENUM.0;
+    let items = desktop_items(flags, &AtomicBool::new(false), |child| {
+        child
+            .item()
+            .zip(PINNED.as_ref())
+            .and_then(|(item, pinned)| unsafe { item.GetBool(pinned) }.ok())
+            .is_some_and(|pinned| pinned.as_bool())
+    })
+    .ok()?;
+    Some(items.into_iter().filter_map(place).collect())
 }
 
-/// What Windows calls a place. One that has lost its name goes by its identifier.
-fn name(id: &str) -> Option<String> {
-    shell_name(Path::new(&format!("shell:::{id}"))).filter(|name| !name.starts_with("::"))
-}
-
-pub(super) fn linux() -> bool {
-    registered().contains(LINUX) && pinned(LINUX).is_some() && name(LINUX).is_some()
-}
-
-/// The folder a place stands for. Only those of sync providers stand for one.
-fn folder(key: &RegKey) -> Option<PathBuf> {
-    let target = key.open_subkey(r"Instance\InitPropertyBag").ok()?;
-    registered_text(&target, "TargetFolderPath")
-        .map(PathBuf::from)
-        .or_else(|| {
-            let id = registered_text(&target, "TargetKnownFolder")?;
-            known_folder(&GUID::try_from(id.trim_matches(['{', '}'])).ok()?)
+/// A place RSExplorer can show: one it has a page for, or a folder, as those of sync providers are.
+/// What a removed program has left behind goes by its identifier or has no folder any more.
+fn place(DesktopItem { name, path, .. }: DesktopItem) -> Option<Location> {
+    let location = |label: String, path: PathBuf, section| {
+        Some(Location {
+            label,
+            path,
+            section,
         })
-        .filter(|path| path.is_absolute() && path.is_dir())
-}
-
-/// The synced folders, in the order of the pane.
-pub(super) fn synced() -> Vec<Location> {
-    if crate::shell::capture::made_up() {
-        return Vec::new();
+    };
+    if name.starts_with("::") {
+        return None;
     }
-    let mut found: Vec<(u32, Location)> = registered()
-        .iter()
-        .filter_map(|id| {
-            let key = pinned(id)?;
-            let path = folder(&key)?;
-            let order = key.get_value("SortOrderIndex").unwrap_or(u32::MAX);
-            let place = Location {
-                label: name(id)?,
-                path,
-                section: Section::Tree,
-            };
-            Some((order, place))
-        })
-        .collect();
-    found.sort_by(|(a, left), (b, right)| (a, &left.label).cmp(&(b, &right.label)));
-    found.into_iter().map(|(_, place)| place).collect()
+    if path.as_os_str().eq_ignore_ascii_case(LIBRARIES) {
+        return location(name, LIBRARIES.into(), Section::Tree);
+    }
+    if let Some(own) = path.to_str().and_then(namespace_path) {
+        let label = namespace_name(Path::new(own)).map_or(name, str::to_owned);
+        let section = if [HOME_PLACE, GALLERY_PLACE].contains(&own) {
+            Section::Lead
+        } else {
+            Section::Tree
+        };
+        return location(label, own.into(), section);
+    }
+    (path.is_absolute() && path.is_dir() && !crate::shell::capture::made_up())
+        .then(|| location(name, path, Section::Tree))
+        .flatten()
 }

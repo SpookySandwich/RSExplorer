@@ -166,13 +166,16 @@ pub(crate) fn bind(path: &OsStr, title: &str) -> Result<IShellFolder, String> {
 pub(crate) fn desktop_items(
     flags: i32,
     cancel: &std::sync::atomic::AtomicBool,
+    wanted: impl Fn(&Child<'_>) -> bool,
 ) -> Result<Vec<DesktopItem>, String> {
     use std::sync::atomic::Ordering::Relaxed;
     let _apartment = crate::shell::Apartment::ole()?;
     let desktop = unsafe { SHGetDesktopFolder() }.map_err(|e| e.to_string())?;
     let mut ids = Vec::new();
-    enumerate_children(&desktop, tr(Text::Desktop), flags, |_, id| {
-        ids.push(id);
+    enumerate_children(&desktop, tr(Text::Desktop), flags, |folder, id| {
+        if wanted(&Child { folder, pidl: id.0 }) {
+            ids.push(id);
+        }
         !cancel.load(Relaxed)
     })?;
     if cancel.load(Relaxed) {

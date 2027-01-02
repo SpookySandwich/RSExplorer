@@ -113,7 +113,7 @@ pub(crate) fn in_libraries(path: &Path) -> bool {
             .is_some_and(|(parent, root)| same_path(parent, root))
 }
 
-const LIBRARIES: &str = "::{031E4825-7B94-4DC3-B131-E946B44C8DD5}";
+pub(crate) const LIBRARIES: &str = "::{031E4825-7B94-4DC3-B131-E946B44C8DD5}";
 
 /// What the Shell calls Libraries, or a library in it. File Explorer keeps their views by it.
 pub(crate) fn library_name(path: &Path) -> Option<String> {
@@ -634,7 +634,7 @@ pub(crate) fn desktop_folders(show_hidden: bool) -> Vec<(String, PathBuf)> {
 }
 
 fn desktop_targets(flags: i32, cancel: &AtomicBool) -> io::Result<Vec<DesktopItem>> {
-    let children = folder::desktop_items(flags, cancel).map_err(io::Error::other)?;
+    let children = folder::desktop_items(flags, cancel, |_| true).map_err(io::Error::other)?;
     check_cancel(cancel)?;
     Ok(children
         .into_iter()

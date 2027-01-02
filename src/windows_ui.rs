@@ -204,7 +204,7 @@ pub(crate) fn first_place(
                     .get(prefs.active_tab.min(prefs.tabs.len().saturating_sub(1)))
             })
             .cloned()
-            .unwrap_or_else(|| crate::listing::HOME_PLACE.into()),
+            .unwrap_or_else(|| crate::listing::start_place().into()),
     )
 }
 
