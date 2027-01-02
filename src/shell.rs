@@ -15,6 +15,7 @@ pub(crate) mod content;
 pub(crate) mod create;
 pub(crate) mod drag;
 pub(crate) mod drives;
+pub(crate) mod everything;
 pub(crate) mod facts;
 pub(crate) mod filter;
 mod mutation;
@@ -805,11 +806,10 @@ impl Drop for Clipboard {
     }
 }
 
-struct ClipboardWindow(HWND);
+struct MessageWindow(HWND);
 
-impl ClipboardWindow {
+impl MessageWindow {
     fn create() -> windows::core::Result<Self> {
-        // EmptyClipboard needs a non-null owner before SetClipboardData can publish formats.
         let window = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE::default(),
@@ -830,7 +830,7 @@ impl ClipboardWindow {
     }
 }
 
-impl Drop for ClipboardWindow {
+impl Drop for MessageWindow {
     fn drop(&mut self) {
         let _ = unsafe { DestroyWindow(self.0) };
     }
@@ -990,7 +990,8 @@ fn publish_clipboard_formats(
         .collect::<windows::core::Result<Vec<_>>>()?;
     let owner = owner.filter(|handle| unsafe { IsWindow(Some(*handle)).as_bool() });
     let fallback = if owner.is_none() {
-        Some(ClipboardWindow::create()?)
+        // EmptyClipboard needs a non-null owner before SetClipboardData can publish formats.
+        Some(MessageWindow::create()?)
     } else {
         None
     };

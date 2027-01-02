@@ -4,6 +4,7 @@ use crate::{
     app::{RSExplorer, work::on_worker},
     icons::Icon,
     native_actions::{self, Request},
+    prefs,
     scroll_focus::ScrollFocus,
     settings::{Card, Expansion, Page, group},
     tabs::Workspace,
@@ -209,6 +210,20 @@ fn setup_cards<E: Render + 'static>(
     cards
 }
 
+fn folder_sizes<E: Render + 'static>(page: &Page<E>, cx: &App) -> AnyElement {
+    let on = cx.global::<prefs::FolderSizes>().0;
+    let title = tr(Text::FolderSizes);
+    let switch = page.switch("folder-sizes", title, on, true, move |_, cx| {
+        prefs::set_folder_sizes(!on, cx);
+    });
+    page.card(
+        Card::new("folder-sizes-card", title)
+            .glyph(Icon::SearchSize)
+            .detail(tr(Text::FolderSizesText))
+            .control(switch),
+    )
+}
+
 /// Only a copy that the setup installed updates itself.
 fn automatic_updates<E: Render + 'static>(page: &Page<E>, cx: &App) -> Option<AnyElement> {
     let updates = update::shared(cx)?;
@@ -315,6 +330,7 @@ pub(crate) fn render(
     let options = cx.weak_entity();
     let integration = group(tr(Text::WindowsIntegration))
         .children(setup_cards(&state, &page, cx))
+        .child(folder_sizes(&page, cx))
         .children(automatic_updates(&page, cx))
         .children(update_proxy(&page, cx))
         .child(

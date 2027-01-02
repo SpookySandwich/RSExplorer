@@ -253,6 +253,7 @@ pub(crate) struct Preferences {
     pub(crate) show_hidden: bool,
     pub(crate) show_file_extensions: bool,
     welcome_complete: bool,
+    pub(crate) folder_sizes: bool,
     pub(crate) automatic_updates: bool,
     pub(crate) update_proxy: bool,
     pub(crate) sort: SortSpec,
@@ -293,6 +294,7 @@ impl Default for Preferences {
             show_hidden: crate::listing::explorer_shows_hidden(),
             show_file_extensions: !crate::listing::explorer_flag("HideFileExt"),
             welcome_complete: false,
+            folder_sizes: false,
             automatic_updates: false,
             update_proxy: true,
             sort: SortSpec::default(),
@@ -327,6 +329,14 @@ pub(crate) fn save_show_hidden(show_hidden: bool) {
 
 pub(crate) fn save_show_file_extensions(show_file_extensions: bool) {
     enqueue(Change::ShowFileExtensions(show_file_extensions));
+}
+
+pub(crate) struct FolderSizes(pub bool);
+impl gpui::Global for FolderSizes {}
+
+pub(crate) fn set_folder_sizes(on: bool, cx: &mut gpui::App) {
+    cx.set_global(FolderSizes(on));
+    enqueue(Change::FolderSizes(on));
 }
 
 pub(crate) fn save_automatic_updates(automatic: bool) {
@@ -375,6 +385,7 @@ enum Change {
     Tabs(Vec<PathBuf>, usize),
     ShowHidden(bool),
     ShowFileExtensions(bool),
+    FolderSizes(bool),
     AutomaticUpdates(bool),
     UpdateProxy(bool),
     Window(Placement),
@@ -404,6 +415,7 @@ struct Updates {
     tabs: Option<(Vec<PathBuf>, usize)>,
     show_hidden: Option<bool>,
     show_file_extensions: Option<bool>,
+    folder_sizes: Option<bool>,
     automatic_updates: Option<bool>,
     update_proxy: Option<bool>,
     window: Option<Placement>,
@@ -483,6 +495,7 @@ fn start_writer(directory: PathBuf) -> io::Result<mpsc::Sender<Request>> {
                         Request::Save(Change::ShowFileExtensions(show_file_extensions)) => {
                             pending.show_file_extensions = Some(show_file_extensions);
                         }
+                        Request::Save(Change::FolderSizes(on)) => pending.folder_sizes = Some(on),
                         Request::Save(Change::AutomaticUpdates(automatic)) => {
                             pending.automatic_updates = Some(automatic);
                         }
@@ -555,6 +568,7 @@ fn write_updates(directory: &Path, updates: Updates) -> io::Result<()> {
         && updates.tabs.is_none()
         && updates.show_hidden.is_none()
         && updates.show_file_extensions.is_none()
+        && updates.folder_sizes.is_none()
         && updates.automatic_updates.is_none()
         && updates.update_proxy.is_none()
         && updates.window.is_none()
@@ -589,6 +603,9 @@ fn write_updates(directory: &Path, updates: Updates) -> io::Result<()> {
     }
     if let Some(show_file_extensions) = updates.show_file_extensions {
         updated.show_file_extensions = show_file_extensions;
+    }
+    if let Some(on) = updates.folder_sizes {
+        updated.folder_sizes = on;
     }
     if let Some(automatic) = updates.automatic_updates {
         updated.automatic_updates = automatic;
@@ -654,6 +671,7 @@ fn decode(text: &str) -> io::Result<Preferences> {
             ("show_file_extensions", "true") => preferences.show_file_extensions = true,
             ("show_file_extensions", "false") => preferences.show_file_extensions = false,
             ("welcome_complete", "true") => preferences.welcome_complete = true,
+            ("folder_sizes", "true") => preferences.folder_sizes = true,
             ("automatic_updates", "true") => preferences.automatic_updates = true,
             ("update_proxy", "false") => preferences.update_proxy = false,
             ("sort_column", id) => {
@@ -701,6 +719,7 @@ fn encode(preferences: &Preferences) -> String {
         preferences.sort.descending,
     );
     let _ = writeln!(data, "welcome_complete={}", preferences.welcome_complete);
+    let _ = writeln!(data, "folder_sizes={}", preferences.folder_sizes);
     let _ = writeln!(data, "automatic_updates={}", preferences.automatic_updates);
     let _ = writeln!(data, "update_proxy={}", preferences.update_proxy);
     if let Some(place) = &preferences.window {
