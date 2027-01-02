@@ -89,10 +89,10 @@ windows_icons! {
         Delete => "windows.ribbondelete.svg", "delete_16_regular", Ink;
         Sort => "windows.sortbycolumn.svg", "arrow_sort_16_regular", Ink;
         ViewGrid => "windows.iconsize.tile.svg", "apps_list_detail_20_regular", Ink;
-        ViewExtraLarge => "windows.iconsize.extralarge.svg", "maximize_16_regular", Ink;
-        ViewLarge => "windows.iconsize.large.svg", "square_16_regular", Ink;
-        ViewMedium => "windows.iconsize.medium.svg", "grid_16_regular", Ink;
-        ViewSmall => "windows.iconsize.smallicon.svg", "grid_dots_16_regular", Ink;
+        ViewExtraLarge => "windows.iconsize.extralarge.svg", "square_16_regular", Ink;
+        ViewLarge => "windows.iconsize.large.svg", "maximize_16_regular", Ink;
+        ViewMedium => "windows.iconsize.medium.svg", "square_small_16_regular", Ink;
+        ViewSmall => "windows.iconsize.smallicon.svg", "grid_16_regular", Ink;
         ViewList => "windows.iconsize.list.svg", "text_column_two_20_regular", Ink;
         ViewDetails => "windows.iconsize.details.svg", "text_align_justify_20_regular", Ink;
         ViewContent => "windows.iconsize.content.svg", "apps_list_20_regular", Ink;
@@ -103,7 +103,7 @@ windows_icons! {
         RotateLeft => "windows.rotate270.svg", "arrow_rotate_counterclockwise_16_regular", Ink;
         RotateRight => "windows.rotate90.svg", "arrow_rotate_clockwise_16_regular", Ink;
         Favorite => "windows.quickaccess.svg", "star_16_regular", Blue;
-        SendToPhone => "windows.sendtomyphone.svg", "phone_16_regular", Blue;
+        SendToPhone => "windows.sendtomyphone.svg", "phone_16_regular", Ink;
         Undo => "windows.undo.svg", "arrow_undo_16_regular", Blue;
         Redo => "windows.redo.svg", "arrow_redo_16_regular", Blue;
         Extract => "windows.compressedfile.extract.svg", "folder_arrow_up_16_regular", Ink;

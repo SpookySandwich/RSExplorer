@@ -16,8 +16,6 @@ use windows::{
     core::{HSTRING, PCWSTR, PWSTR},
 };
 
-/// The package whose command bar and menus Explorer shows. RSExplorer draws its artwork too.
-const PACKAGE: &str = "MicrosoftWindows.Client.FileExp";
 /// Longer than any label. Windows cuts a string that does not fit.
 const LONGEST: usize = 2048;
 
@@ -109,9 +107,11 @@ pub(crate) fn dialog(
 fn named(name: &str) -> Option<String> {
     // The resource loader is a COM client, and any thread may ask for a label.
     let _apartment = super::Apartment::initialize().ok();
-    let windows = std::env::var("SystemRoot").ok()?;
+    let folder = super::artwork::package()?;
+    let (package, _) = folder.file_name()?.to_str()?.split_once('_')?;
     let source = format!(
-        r"@{{{windows}\SystemApps\{PACKAGE}_cw5n1h2txyewy\resources.pri?ms-resource://{PACKAGE}/FileExplorerExtensions/Resources/{name}}}"
+        r"@{{{}\resources.pri?ms-resource://{package}/FileExplorerExtensions/Resources/{name}}}",
+        folder.display()
     );
     indirect(&source)
 }

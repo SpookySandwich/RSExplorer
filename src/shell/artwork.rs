@@ -1,11 +1,27 @@
-//! Read installed File Explorer artwork without probing other directories.
+//! Read installed File Explorer artwork.
 use std::{
     io,
     path::{Path, PathBuf},
     sync::OnceLock,
 };
 
-const IMAGES: &str = r"SystemApps\MicrosoftWindows.Client.FileExp_cw5n1h2txyewy\FileExplorerExtensions\Assets\images";
+const IMAGES: &str = r"FileExplorerExtensions\Assets\images";
+
+/// The folder of the package that Explorer's command bar and menus come from. It has gone by more than
+/// one name, and Windows 10 has none.
+pub(crate) fn package() -> Option<&'static Path> {
+    static PACKAGE: OnceLock<Option<PathBuf>> = OnceLock::new();
+    PACKAGE
+        .get_or_init(|| {
+            let apps = super::windows_directory().ok()?.join("SystemApps");
+            let mut folders = std::fs::read_dir(apps)
+                .ok()?
+                .flatten()
+                .map(|app| app.path());
+            folders.find(|folder| folder.join(IMAGES).is_dir())
+        })
+        .as_deref()
+}
 
 /// The font of Windows' symbols. Windows 10 has an older one, with the same characters.
 pub(crate) fn symbol_font() -> &'static str {
@@ -69,17 +85,7 @@ impl Palette {
     }
 
     pub(crate) fn read(self, name: &str) -> io::Result<Vec<u8>> {
-        static ROOT: OnceLock<PathBuf> = OnceLock::new();
-        let root = if let Some(root) = ROOT.get() {
-            root
-        } else {
-            let path = super::windows_directory()?.join(IMAGES);
-            ROOT.get_or_init(|| path)
-        };
-        self.read_in(root, name)
-    }
-
-    fn read_in(self, root: &Path, name: &str) -> io::Result<Vec<u8>> {
-        std::fs::read(root.join(self.directory()).join(name))
+        let package = package().ok_or(io::ErrorKind::NotFound)?;
+        std::fs::read(package.join(IMAGES).join(self.directory()).join(name))
     }
 }
