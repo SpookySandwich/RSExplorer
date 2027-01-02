@@ -66,4 +66,4 @@ Never write visible text in the source. Add a key to `locales/en.toml` and show 
 
 ## Code of others
 
-`gpui-fast/` and `vendor/` are other projects with changes of ours. Change them only if there is no other way, and keep our changes when you update them. One is in `gpui_windows/src/events.rs`: a window that is never to be activated answers `MA_NOACTIVATE`, or a click in a menu outside the main window is lost.
+`gpui-fast/` and `vendor/` are other projects with changes of ours. Change them only if there is no other way, and keep our changes when you update them. Two are in `gpui_windows/src`. In `events.rs`, a window that is never to be activated answers `MA_NOACTIVATE`, or a click in a menu outside the main window is lost. In `fast/depth.rs`, the depth pre-pass is off without a graphics card too, or text is often missing there.
