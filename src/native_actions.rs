@@ -267,7 +267,7 @@ fn perform(request: Request, owner_hwnd: Option<isize>) -> Result<(), String> {
         }
         Request::Favorite(paths) => {
             let _apartment = Apartment::ole()?;
-            crate::shell::items::invoke(&paths, "pintohomefile", owner)
+            crate::shell::items::invoke(&paths, crate::shell::items::FAVORITE, owner)
         }
         Request::RemoveFromHome(paths, removal) => {
             // "remove" only has the intended meaning on a child of Home.

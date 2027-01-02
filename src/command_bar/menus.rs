@@ -504,11 +504,12 @@ fn more(
         };
         items.push(row(tr(label), Command::PinFolders(!pinned), true, icon).tip(tr(tip)));
     }
-    if format.is_some()
-        || several && folders.is_empty()
-        || selected.is_some_and(|f| {
-            !f.is_dir && !f.is_library() && f.path.is_absolute() && f.archive().is_none()
-        }) && !matches!(&app.page, Some(Page::RecycleBin(_)))
+    if crate::shell::items::has_favorites()
+        && (format.is_some()
+            || several && folders.is_empty()
+            || selected.is_some_and(|f| {
+                !f.is_dir && !f.is_library() && f.path.is_absolute() && f.archive().is_none()
+            }) && !matches!(&app.page, Some(Page::RecycleBin(_))))
     {
         let favorite = if let Some(removal @ crate::home::Removal::Favorite) = app.home_removal(cx)
         {

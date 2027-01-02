@@ -515,6 +515,16 @@ pub(crate) fn menu_verbs(paths: &[PathBuf], requested: VerbSet) -> Vec<Verb> {
     menu.rows_in(menu.popup).map(|(_, verb)| verb).collect()
 }
 
+/// The command that puts a file among the Favorites of Home.
+pub(crate) const FAVORITE: &str = "pintohomefile";
+
+/// Whether this Windows has Favorites.
+pub(crate) fn has_favorites() -> bool {
+    winreg::HKCR
+        .open_subkey(format!(r"*\shell\{FAVORITE}"))
+        .is_ok()
+}
+
 pub(crate) fn invoke(
     paths: &[PathBuf],
     name: &str,

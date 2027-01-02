@@ -1891,7 +1891,10 @@ fn submenu_rows(app: &RSExplorer, menu: Submenu, scale: f32, cx: &App) -> Vec<Su
         }
         Submenu::Compress => {
             use crate::shell::commands::Action;
-            for action in Action::ARCHIVES {
+            for action in Action::ARCHIVES
+                .into_iter()
+                .filter(|action| action.exists())
+            {
                 add(
                     u8::from(action == Action::Wizard),
                     action.label().into(),

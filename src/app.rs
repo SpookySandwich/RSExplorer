@@ -1196,6 +1196,9 @@ impl RSExplorer {
     /// A compressed folder's parsing names are valid for Shell actions only.
     /// All three entry points (bar, menus and keyboard) use this predicate.
     pub(crate) fn supports_file_command(&self, command: &Command) -> bool {
+        if matches!(command, Command::FavoriteSelection) && !shell::items::has_favorites() {
+            return false;
+        }
         if let Some(rights) = self.selection_rights() {
             // Don't resolve a virtual desktop link into a file operation on
             // the folder it points at. This also applies to mixed selections.

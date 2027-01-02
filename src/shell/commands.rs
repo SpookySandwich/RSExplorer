@@ -46,6 +46,11 @@ impl Action {
     fn bind(self) -> Result<IExplorerCommand, String> {
         bind(self.key())
     }
+    /// Whether this Windows has the command. Older ones only make ZIP files, which every one does
+    /// through Send to.
+    pub(crate) fn exists(self) -> bool {
+        self == Self::Zip || stored(self.key()).is_ok()
+    }
     pub(crate) fn offered(self, paths: &[PathBuf]) -> bool {
         let Ok(_apt) = super::Apartment::ole() else {
             return false;
@@ -265,13 +270,17 @@ pub(crate) fn share_on(items: &IShellItemArray) -> Result<(), String> {
     run(&bind("Windows.ModernShare")?, Some(items))
 }
 
+/// The class of a command Windows keeps.
+fn stored(command: &str) -> std::io::Result<String> {
+    RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey(format!(
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\CommandStore\shell\{command}"
+        ))?
+        .get_value("ExplorerCommandHandler")
+}
+
 fn bind(command: &str) -> Result<IExplorerCommand, String> {
-    let path =
-        format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\CommandStore\shell\{command}");
-    let class: String = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey(path)
-        .and_then(|key| key.get_value("ExplorerCommandHandler"))
-        .map_err(|e| e.to_string())?;
+    let class = stored(command).map_err(|e| e.to_string())?;
     let name = class.encode_utf16().chain([0]).collect::<Vec<_>>();
     let id = unsafe { CLSIDFromString(PCWSTR(name.as_ptr())) }.map_err(|e| e.to_string())?;
     unsafe { CoCreateInstance(&id, None, CLSCTX_INPROC_SERVER) }.map_err(|e| e.to_string())
