@@ -6,6 +6,7 @@ mod catalog;
 mod columns;
 mod early;
 pub(crate) mod work;
+use crate::prefs::FolderSizes;
 use crate::prefs::folders::{self, Columns};
 use work::on_worker;
 mod group_menu;
@@ -393,6 +394,7 @@ pub(crate) struct RSExplorer {
     _catalog_changes: Subscription,
     pub(crate) places: Entity<crate::places_tree::PlacesTree>,
     _tree_changes: Subscription,
+    _folder_sizes: Subscription,
     pub(crate) sort: SortSpec,
     pub(crate) grouping: Grouping,
     pub(crate) show_hidden: bool,
@@ -562,6 +564,20 @@ impl RSExplorer {
             details,
             layout,
             _tree_changes: cx.observe(&places, |_, _, cx| cx.notify()),
+            _folder_sizes: cx.observe_global::<FolderSizes>(|app, cx| {
+                if app.page.is_none()
+                    && app.source == listing::Source::Disk
+                    && app.cwd.is_absolute()
+                {
+                    if app.search.is_some() {
+                        app.directory_dirty = true;
+                    } else {
+                        app.refreshed = true;
+                        app.restart_listing(cx);
+                    }
+                }
+                cx.notify();
+            }),
             places,
             folder_view: display.folder_view,
             column_bag: None,
@@ -2563,7 +2579,18 @@ impl RSExplorer {
         let cached = (matches!(navigation, Navigation::Sort | Navigation::SearchSort)
             && !desktop_order)
             .then(|| self.all_rows());
-        let prior = if cached.is_none() && query.is_none() {
+        let folder_sizes = cx.global::<FolderSizes>().0;
+        let prior = if folder_sizes
+            && navigation == Navigation::Refresh
+            && self.search.is_none()
+            && same_path(&path, &self.cwd)
+        {
+            // Small folders are not in LiveListings. Reuse their current rows too.
+            Some(listing::Previous {
+                entries: self.all_rows(),
+                order: None,
+            })
+        } else if cached.is_none() && query.is_none() {
             cx.try_global::<live_listings::LiveListings>()
                 .and_then(|views| views.find(&path))
         } else {
@@ -2604,6 +2631,7 @@ impl RSExplorer {
             group_by,
             session,
             show_hidden,
+            folder_sizes,
             icon_scale,
             viewport: self.item_area.get(),
         };

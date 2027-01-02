@@ -189,12 +189,14 @@ fn main() -> std::io::Result<()> {
         // Other restored tabs still wait for the user to visit them.
         let preferences = prefs::load();
         prefs::init(&preferences);
+        let folder_sizes = prefs::FolderSizes(preferences.folder_sizes);
         let (automatic_updates, update_proxy) =
             (preferences.automatic_updates, preferences.update_proxy);
         let preferences = activate.then_some(preferences);
         let opening = window.prepare(preferences.as_ref());
         let home = window.shows_home(preferences.as_ref());
         run_application(home, move |cx| {
+            cx.set_global(folder_sizes);
             window
                 .open(preferences, opening, cx)
                 .expect("failed to open the RSExplorer window");

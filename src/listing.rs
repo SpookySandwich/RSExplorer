@@ -39,7 +39,8 @@ use windows::Win32::Globalization::{
     SORT_DIGITSASNUMBERS,
 };
 use windows::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM, GetLogicalDrives,
+    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_REPARSE_POINT,
+    FILE_ATTRIBUTE_SYSTEM, GetLogicalDrives,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{
@@ -55,7 +56,7 @@ pub type Entry = Arc<Record>;
 /// Keep the metadata Windows supplied during enumeration. A directory
 /// entry borrows its name from the path, leaving space for the other
 /// timestamps. Shell pages use that space for a localized display label.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub enum Details {
     #[default]
     Unknown,
@@ -78,21 +79,21 @@ pub enum Details {
 }
 
 /// A place of the Shell's own goes by the name it has there.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Place {
     name: Box<str>,
     rights: Rights,
 }
 
 /// What is known of something inside a compressed folder, beyond what every file has.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Member {
     archive: Arc<Path>,
     /// What it has in the columns only its own kind of folder has, such as Ratio.
     cells: Box<[(SortColumn, crate::shell::columns::Value)]>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Record {
     pub path: PathBuf,
     pub details: Details,
@@ -697,6 +698,43 @@ impl Scan {
         }
     }
 
+    fn folder_sizes(&mut self, path: &Path, enabled: bool, cancel: &AtomicBool) {
+        let mut folders = self
+            .entries
+            .iter_mut()
+            .filter(|entry| match entry.details {
+                Details::Disk { flags, .. } => {
+                    entry.is_dir && flags & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0
+                }
+                _ => false,
+            })
+            .peekable();
+        if folders.peek().is_none() || cancel.load(AtomicOrdering::Relaxed) {
+            return;
+        }
+        let sizes = if enabled && crate::shell::content::local_drive(path) {
+            crate::shell::everything::folder_sizes(path, cancel)
+        } else {
+            None
+        };
+        for entry in folders {
+            // Keep a reused row's last known size while the index is rebuilding.
+            let size = if enabled {
+                let Some(&bytes) = sizes.as_ref().and_then(|s| s.get(entry.path.file_name()?))
+                else {
+                    continue;
+                };
+                Some(bytes)
+            } else {
+                None
+            };
+            if entry.size != size {
+                Arc::make_mut(entry).size = size;
+                self.ordered = false;
+            }
+        }
+    }
+
     fn sorted(mut self, sort: SortSpec, cancel: &AtomicBool) -> Vec<Entry> {
         if !self.ordered {
             order::sort_prepared(&mut self.entries, sort, cancel, self.keys);
@@ -712,6 +750,7 @@ pub(crate) fn read_folder_with(
     sort: SortSpec,
     cancel: &AtomicBool,
     show_hidden: bool,
+    folder_sizes: bool,
     prior: Option<&Previous>,
     observe: impl FnOnce(&mut dyn Iterator<Item = &[u16]>),
 ) -> io::Result<Directory> {
@@ -752,7 +791,12 @@ pub(crate) fn read_folder_with(
     }
     let mut fields = Fields::default();
     let (scan, source) = match disk_entries(&path, visibility, cancel, Some(sort), prior, observe) {
-        Ok(items) => (items, Source::Disk),
+        Ok(mut items) => {
+            if folder_sizes || prior.is_some() {
+                items.folder_sizes(&path, folder_sizes, cancel);
+            }
+            (items, Source::Disk)
+        }
         Err(error) => {
             check_cancel(cancel)?;
             let Some(source) = Source::from_file(&path)? else {

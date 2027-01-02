@@ -29,6 +29,7 @@ pub(super) struct Request {
     /// Of the search whose results are read or sorted.
     pub session: Option<results::Session>,
     pub show_hidden: bool,
+    pub folder_sizes: bool,
     pub icon_scale: f32,
     pub viewport: Option<(f32, f32)>,
 }
@@ -50,11 +51,18 @@ impl Request {
         let (view, inherit) = folders::opening_view(&path, preferences);
         let show_hidden =
             preferences.map_or_else(listing::explorer_shows_hidden, |prefs| prefs.show_hidden);
-        Self::initial(path, view, inherit, show_hidden)
+        let folder_sizes = preferences.is_some_and(|prefs| prefs.folder_sizes);
+        Self::initial(path, view, inherit, show_hidden, folder_sizes)
     }
 
     /// What the first tab of a new window asks for.
-    fn initial(path: PathBuf, view: folders::View, inherit: bool, show_hidden: bool) -> Self {
+    fn initial(
+        path: PathBuf,
+        view: folders::View,
+        inherit: bool,
+        show_hidden: bool,
+        folder_sizes: bool,
+    ) -> Self {
         Self {
             sort: view.sort,
             group_by: view.group,
@@ -63,6 +71,7 @@ impl Request {
             inherit,
             path,
             show_hidden,
+            folder_sizes,
             icon_scale: shell_icons::initial_scale(),
             viewport: None,
         }
@@ -84,6 +93,7 @@ impl Request {
             mut group_by,
             session,
             show_hidden,
+            folder_sizes,
             icon_scale,
             viewport,
         } = self;
@@ -151,6 +161,7 @@ impl Request {
                     sort,
                     cancel,
                     show_hidden,
+                    folder_sizes,
                     prior.as_ref(),
                     |names| {
                         if let (Some(view), Some(known)) = (&view, &known_icons) {
@@ -295,7 +306,8 @@ impl Opening {
         let prior = cx
             .try_global::<live_listings::LiveListings>()
             .and_then(|views| views.find(&path));
-        let mut request = Request::initial(path, view, inherit, show_hidden);
+        let folder_sizes = cx.global::<prefs::FolderSizes>().0;
+        let mut request = Request::initial(path, view, inherit, show_hidden, folder_sizes);
         if let Some(size) = size {
             request.icon_scale = size.scale;
             request.viewport = Some(size.area);
