@@ -139,7 +139,7 @@ fn documents(trails: &home::Trails, cancel: &AtomicBool) -> Result<Vec<HomeItem>
     folders.dedup();
     let names = crate::shell::several(&folders, |folder| match names_to(folder, trails) {
         Some(names) => names.join("\\"),
-        None => with_provider(folder, &provider(folder)),
+        None => folder.to_string_lossy().into_owned(),
     });
     for file in &mut files {
         if let Some(folder) = folder(file)
@@ -246,7 +246,7 @@ fn folder_location(path: &Path, trails: &home::Trails) -> (String, Option<u32>) 
         (None, None)
     };
     let Some(mut names) = names else {
-        return (provider(path), status);
+        return (tr(Text::StoredLocally).to_owned(), status);
     };
     names.pop();
     let location = if names.is_empty() {
@@ -255,35 +255,4 @@ fn folder_location(path: &Path, trails: &home::Trails) -> (String, Option<u32>) 
         names.join("\\")
     };
     (location, status)
-}
-/// Registry-backed sync labels can be shorter than the folder's name. Ask once
-/// per root on the worker so both the navigation pane and Home use the Shell label.
-fn provider_root(path: &Path) -> Option<&Path> {
-    path.ancestors().find(|root| {
-        root.file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name == "OneDrive" || name.starts_with("OneDrive - "))
-    })
-}
-
-fn provider(path: &Path) -> String {
-    let Some(root) = provider_root(path) else {
-        return tr(Text::StoredLocally).to_owned();
-    };
-    listing::shell_name(root).unwrap_or_else(|| {
-        root.file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned()
-    })
-}
-fn with_provider(path: &Path, provider: &str) -> String {
-    let text = path.to_string_lossy();
-    let Some(root) = provider_root(path) else {
-        return text.into_owned();
-    };
-    let rest = text
-        .strip_prefix(&*root.to_string_lossy())
-        .unwrap_or_default();
-    format!("{provider}{rest}")
 }

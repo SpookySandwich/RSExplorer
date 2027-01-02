@@ -199,13 +199,14 @@ impl Trails {
             let id = display_name(&item, SIGDN_DESKTOPABSOLUTEPARSING)
                 .ok()
                 .flatten();
-            if let Some(names) = id.as_ref().and_then(|id| known().get(id).cloned()) {
-                break names;
-            }
-            // Nothing is above the desktop, which has no name in a trail.
+            // Nothing is above the desktop, which has no name in a trail. It can go by the same path
+            // as the folder of what is on it, which has one.
             let Ok(above) = (unsafe { item.GetParent() }) else {
                 break Vec::new();
             };
+            if let Some(names) = id.as_ref().and_then(|id| known().get(id).cloned()) {
+                break names;
+            }
             let computer = id
                 .as_ref()
                 .is_some_and(|id| id.eq_ignore_ascii_case(COMPUTER));
